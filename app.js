@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_KEY, NOME } from './config.js';
+import * as Fin from './financas.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
@@ -51,6 +52,11 @@ const ICON = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
   trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  wallet: '<path d="M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3"/><path d="M16 13.5h1"/>',
+  card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  pix: '<path d="M12 3l9 9-9 9-9-9z"/><path d="M8 12h8"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   out: '<path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/>'
 };
 const ic = (n, size = 22, color = 'currentColor', w = 2) =>
@@ -120,7 +126,7 @@ const route = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[
 
 function nav(r) {
   const a = (h, n, label) => `<a href="#/${h}" class="${r === h ? 'on' : ''}">${ic(n)}${label}</a>`;
-  return `<nav class="nav">${a('inicio', 'home', 'Início')}${a('trabalhos', 'work', 'Trabalhos')}${a('faculdade', 'cap', 'Faculdade')}</nav>`;
+  return `<nav class="nav">${a('inicio', 'home', 'Início')}${a('trabalhos', 'work', 'Trabalhos')}${a('faculdade', 'cap', 'Faculdade')}${a('financas', 'wallet', 'Finanças')}</nav>`;
 }
 
 function viewInicio() {
@@ -448,6 +454,7 @@ function sheet() {
       </div>
       <button class="btn ghost" data-act="copy" data-v="${esc(SUPABASE_KEY)}">Copiar o valor do apikey</button>`;
   }
+  if (t.startsWith('fin-')) html = Fin.sheet(sh);
   return `<div class="overlay" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
 }
 
@@ -504,7 +511,7 @@ function render() {
   const r = route();
   if (r === 'provas') return renderProvas();
   if (!S.session) return renderLogin();
-  const view = r === 'trabalhos' ? viewTrabalhos() : r === 'faculdade' ? viewFaculdade() : viewInicio();
+  const view = r === 'trabalhos' ? viewTrabalhos() : r === 'faculdade' ? viewFaculdade() : r === 'financas' ? Fin.view() : viewInicio();
   const y = window.scrollY;
   const sameRoute = render.last === r;
   $app.innerHTML = view + nav(r) + sheet();
@@ -536,6 +543,7 @@ async function act(el, e) {
   if (a === 'sem') { S.ui.sem = el.dataset.v; S.ui.semEscolhido = true; return render(); }
   if (a === 'open') { S.ui.open = S.ui.open === id ? null : id; return render(); }
   if (a === 'logout') { await sb.auth.signOut(); return; }
+  if (a.startsWith('fin-') || a === 'close-sheet') return Fin.act(el, a, id);
 
   if (a === 'task') {
     const t = S.d.tasks.find((x) => x.id === id);
@@ -676,6 +684,7 @@ async function submit(f) {
   const v = Object.fromEntries(new FormData(f));
   const btn = f.querySelector('button.btn.full');
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+  if (kind.startsWith('fin-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Fin.submit(f, v); }
   try {
     if (kind === 'task') {
       if (!v.title.trim()) return;
@@ -767,6 +776,8 @@ async function submit(f) {
   }
 }
 
+Fin.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
+
 $app.addEventListener('click', (e) => {
   if (route() === 'provas' || !S.session) return;
   const el = e.target.closest('[data-act]');
@@ -788,7 +799,7 @@ sb.auth.onAuthStateChange((_ev, session) => {
     const had = !!S.session;
     S.session = session;
     if (session && !had) {
-      try { await load(); } catch (e) { $app.innerHTML = `<div class="empty">Não consegui carregar: ${esc(e.message)}</div>`; return; }
+      try { await Promise.all([load(), Fin.load()]); } catch (e) { $app.innerHTML = `<div class="empty">Não consegui carregar: ${esc(e.message)}</div>`; return; }
     }
     render();
   }, 0);

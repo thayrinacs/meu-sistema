@@ -128,3 +128,15 @@ grant execute on function is_public_file(text) to anon, authenticated;
 drop policy if exists "provas publicas" on storage.objects;
 create policy "provas publicas" on storage.objects for select to anon, authenticated
   using (bucket_id = 'faculdade' and public.is_public_file(name));
+
+-- FINANÇAS (um documento por pessoa)
+create table if not exists finance (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table finance enable row level security;
+drop policy if exists dono on finance;
+create policy dono on finance for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on finance to authenticated;
+revoke all on finance from anon;

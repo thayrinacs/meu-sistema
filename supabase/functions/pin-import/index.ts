@@ -25,7 +25,8 @@ function findImage(html: string): string | null {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default;
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, secret!);
     const body = await req.json();
     const url = String(body.url || '').trim().match(/https?:\/\/\S+/)?.[0];
     const brand = String(body.brand || 'IPHONE CAPIXABA');

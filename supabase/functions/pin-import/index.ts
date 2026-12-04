@@ -27,11 +27,22 @@ Deno.serve(async (req) => {
   try {
     const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default;
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, secret!);
-    const body = await req.json();
-    const url = String(body.url || '').trim().match(/https?:\/\/\S+/)?.[0];
-    const brand = String(body.brand || 'IPHONE CAPIXABA');
-    const note = String(body.note || '');
-    if (!url) return json({ error: 'sem link' }, 400);
+    // aceita JSON ou formulário, com nomes em maiúscula/minúscula (o Atalhos do iPhone varia)
+    const rawText = await req.text();
+    let body: Record<string, unknown> = {};
+    try { body = JSON.parse(rawText); } catch { body = Object.fromEntries(new URLSearchParams(rawText)); }
+    const get = (k: string) => {
+      const hit = Object.entries(body).find(([n]) => n.trim().toLowerCase() === k);
+      return hit ? (Array.isArray(hit[1]) ? hit[1].join(' ') : String(hit[1] ?? '')) : '';
+    };
+    // procura o link no campo url e, se não achar, em qualquer parte do que chegou
+    const links = (get('url') + ' ' + rawText).match(/https?:\/\/[^\s"'\\,}\]]+/g) || [];
+    const url = links.find((l) => /pin\.it|pinterest\./i.test(l)) || links[0];
+    const brand = get('brand') || 'IPHONE CAPIXABA';
+    const note = get('note');
+    console.log('chegou', JSON.stringify({ campos: Object.keys(body), tipo: req.headers.get('content-type'), temLink: !!url, url: url?.slice(0, 60) }));
+    if (!url) return json({ error: 'sem link: o atalho não mandou o link do pin' }, 400);
+    body.key = get('key');
 
     // quem está mandando?
     let userId: string | null = null;

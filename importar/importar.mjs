@@ -1,4 +1,4 @@
-// Sobe a faculdade (2026/2) do PC pro Meu Sistema.
+// Sobe a faculdade (2º período) do PC pro Meu Sistema.
 // Uso:  node importar.mjs            -> só mostra o plano (não envia nada)
 //       node importar.mjs --enviar   -> pede e-mail e senha e envia
 // Pode rodar de novo sem medo: o que já foi enviado é pulado.
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const SUPABASE_URL = 'https://bpjbqhbijtxebmbntqey.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_TlLl-aAjaruyvOaT6isrAg_6G1SZmV_';
 const D = 'C:/Users/thayr/Desktop';
-const SEM = '2026/2';
+const SEM = '2º período';
 
 const MATERIAS = [
   { name: 'Álgebra p/ Computação', short: 'ÁL' },

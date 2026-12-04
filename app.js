@@ -256,27 +256,37 @@ function postCard(p) {
 const steps = (s) => `<div class="steps ${s === 3 ? 'done' : ''}" style="width:100%">${STAGES.map((l, i) =>
   `<div class="${i <= s ? 'on' : ''}"><i></i><span style="${i === s ? 'font-weight:600' : ''}">${l}</span></div>`).join('')}</div>`;
 
+const PER = (n) => `${n}º período`;
+const perNum = (t) => Number(String(t || '').match(/d+/)?.[0]) || 0;
+const BIM_ORD = ['1º bimestre', '2º bimestre', 'Recuperação', 'Geral'];
+const bimOrd = (b) => (BIM_ORD.indexOf(b) + 1) || 9;
+
 function viewFaculdade() {
   const subs = S.d.subjects;
-  const sems = [...new Set(subs.map((s) => s.semester))];
-  if (!S.ui.sem || !sems.includes(S.ui.sem)) S.ui.sem = sems[sems.length - 1] || null;
+  // períodos: sempre mostra do 1º até o mais alto que existir (mínimo 1º e 2º)
+  const nums = subs.map((s) => perNum(s.semester)).filter(Boolean);
+  const maxP = Math.max(2, ...nums);
+  const pers = Array.from({ length: maxP }, (_, i) => PER(i + 1));
+  if (!S.ui.sem || !pers.includes(S.ui.sem)) S.ui.sem = PER(nums.length ? Math.max(...nums) : 1);
   const mine = subs.filter((s) => s.semester === S.ui.sem);
-  const files = S.d.items.filter((i) => i.file_path);
+  const ids = new Set(mine.map((s) => s.id));
+  const its = S.d.items.filter((i) => ids.has(i.subject_id));
+  const files = its.filter((i) => i.file_path);
   const bytes = files.reduce((a, i) => a + Number(i.file_size || 0), 0);
-  const tot = S.d.items.length;
-  const rev = S.d.items.filter((i) => i.done).length;
+  const tot = its.length;
+  const rev = its.filter((i) => i.done).length;
   return `<main class="shell">
     <div class="head">
       <div><p class="sub">UVV</p><h1 class="title">Faculdade</h1></div>
     </div>
+    <div class="seg">${pers.map((p) => `<button class="${p === S.ui.sem ? 'on' : ''}" data-act="sem" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     <div class="card dark stack" style="gap:10px">
-      <div class="row-between"><span style="font-size:14px;font-weight:600">Revisado</span><span class="big-num" style="font-size:20px">${tot ? Math.round((rev / tot) * 100) : 0}%</span></div>
+      <div class="row-between"><span style="font-size:14px;font-weight:600">${esc(S.ui.sem)} · revisado</span><span class="big-num" style="font-size:20px">${tot ? Math.round((rev / tot) * 100) : 0}%</span></div>
       <div class="track"><div class="fill" style="width:${tot ? (rev / tot) * 100 : 0}%"></div></div>
-      <span class="small" style="color:#BDBDB6">${files.length} arquivos guardados · ${mb(bytes)} MB fora do PC</span>
+      <span class="small" style="color:#BDBDB6">${mine.length} matérias · ${files.length} arquivos · ${mb(bytes)} MB</span>
     </div>
-    ${sems.length > 1 ? `<div class="chips" style="margin-top:16px">${sems.map((s) => `<button class="chip ${s === S.ui.sem ? 'on' : ''}" data-act="sem" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
     <div class="stack section">
-      ${mine.map(subjectCard).join('') || '<div class="empty">Nenhuma matéria ainda.</div>'}
+      ${mine.map(subjectCard).join('') || `<div class="empty">Nada no ${esc(S.ui.sem)} ainda.${perNum(S.ui.sem) === 1 ? '<br>As matérias vêm do portal do aluno.' : ''}</div>`}
       <button class="add-dashed" data-act="sheet" data-type="subject-new">${ic('plus', 18)}Matéria</button>
     </div>
   </main>`;
@@ -286,7 +296,7 @@ function subjectCard(s) {
   const items = S.d.items.filter((i) => i.subject_id === s.id);
   const d = items.filter((i) => i.done).length;
   const open = S.ui.open === s.id;
-  const bims = [...new Set(items.map((i) => i.bimester || ''))];
+  const bims = [...new Set(items.map((i) => i.bimester || ''))].sort((a, b) => bimOrd(a) - bimOrd(b));
   return `<div class="subj">
     <button class="subj-h" data-act="open" data-id="${s.id}" aria-expanded="${open}">
       <div class="badge">${esc(s.short || s.name.slice(0, 2).toUpperCase())}</div>
@@ -296,7 +306,7 @@ function subjectCard(s) {
       </div>
     </button>
     ${open ? `<div class="subj-b">
-      ${bims.map((b) => `${b ? `<div class="bim">${esc(b)}</div>` : ''}${items.filter((i) => (i.bimester || '') === b).map(itemRow).join('')}`).join('')}
+      ${bims.map((b) => { const l = items.filter((i) => (i.bimester || '') === b); return `<div class="bim"><span>${esc(b || 'Sem bimestre')}</span><span>${l.length}</span></div>${l.map(itemRow).join('')}`; }).join('')}
       <div class="actions" style="margin-top:12px">
         <button class="btn ghost" data-act="sheet" data-type="item-new" data-id="${s.id}">${ic('plus', 16)} Adicionar</button>
         <button class="btn ghost" data-act="sheet" data-type="subject" data-id="${s.id}">Editar matéria</button>
@@ -392,7 +402,7 @@ function sheet() {
     html = `<h2>${t === 'subject' ? 'Matéria' : 'Nova matéria'}</h2><form class="stack" data-form="subject" data-id="${s.id || ''}">
       <label class="field">Nome<input name="name" required value="${esc(s.name)}"></label>
       <div class="two"><label class="field">Sigla<input name="short" maxlength="3" value="${esc(s.short)}" placeholder="SO"></label>
-      <label class="field">Semestre<input name="semester" required value="${esc(s.semester)}" placeholder="2026/2"></label></div>
+      <label class="field">Período<select name="semester">${Array.from({ length: 10 }, (_, i) => PER(i + 1)).map((p) => `<option ${p === s.semester ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
       <button class="btn full">Salvar</button></form>
       ${t === 'subject' ? `<button class="btn danger" data-act="subject-del" data-id="${s.id}">Apagar matéria e tudo dentro</button>` : ''}`;
   }

@@ -268,7 +268,6 @@ function viewFaculdade() {
   return `<main class="shell">
     <div class="head">
       <div><p class="sub">UVV</p><h1 class="title">Faculdade</h1></div>
-      <button class="pill-btn" data-act="copy-provas">${ic('link', 14, 'currentColor', 2.2)}Link das provas</button>
     </div>
     <div class="card dark stack" style="gap:10px">
       <div class="row-between"><span style="font-size:14px;font-weight:600">Revisado</span><span class="big-num" style="font-size:20px">${tot ? Math.round((rev / tot) * 100) : 0}%</span></div>
@@ -313,7 +312,6 @@ function itemRow(i) {
     <button class="grow" data-act="sheet" data-type="item" data-id="${i.id}" style="border:none;background:none;padding:0;text-align:left">
       <div class="t" style="font-size:14px">${esc(i.title)}</div><div class="m" style="font-size:11px">${esc(meta)}</div>
     </button>
-    ${i.is_public ? '<span class="tag-pub">pública</span>' : ''}
   </div>`;
 }
 
@@ -405,7 +403,6 @@ function sheet() {
       <div class="two"><label class="field">Tipo<select name="kind">${Object.entries(ITEM_KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="field">Bimestre<select name="bimester">${opt(['1º bimestre', '2º bimestre', 'Recuperação', 'Geral'], '2º bimestre')}</select></label></div>
       <label class="field">Ou um link<input name="link" placeholder="https://"></label>
-      <label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" name="is_public"> Pública (aparece no link das provas)</label>
       ${S.ui.err ? `<div class="err">${esc(S.ui.err)}</div>` : ''}
       <button class="btn full">Guardar</button></form>`;
   }
@@ -413,13 +410,12 @@ function sheet() {
     const i = S.d.items.find((x) => x.id === sh.id);
     if (!i) return '';
     html = `<h2>${esc(i.title)}</h2>
-      <div class="actions">${i.file_path ? `<button class="btn" data-act="open-file" data-id="${i.id}">${ic('down', 16, '#fff')} Abrir arquivo</button>` : ''}
+      <div class="actions">${i.file_path ? `<button class="btn" data-act="open-file" data-id="${i.id}">Abrir</button><button class="btn ghost" data-act="save-file" data-id="${i.id}">${ic('down', 16)} Baixar</button><button class="btn ghost" data-act="share-file" data-id="${i.id}">${ic('link', 16)} Compartilhar</button>` : ''}
       ${i.link ? `<a class="btn ghost" href="${esc(i.link)}" target="_blank" rel="noopener">Abrir link</a>` : ''}</div>
       <form class="stack" data-form="item" data-id="${i.id}">
         <label class="field">Título<input name="title" value="${esc(i.title)}"></label>
         <div class="two"><label class="field">Tipo<select name="kind">${Object.entries(ITEM_KINDS).map(([k, v]) => `<option value="${k}" ${k === i.kind ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <label class="field">Bimestre<input name="bimester" value="${esc(i.bimester)}"></label></div>
-        <label style="display:flex;gap:10px;align-items:center;font-size:14px"><input type="checkbox" name="is_public" ${i.is_public ? 'checked' : ''}> Pública (aparece no link das provas)</label>
         <button class="btn full">Salvar</button></form>
       <button class="btn danger" data-act="item-del" data-id="${i.id}">Apagar</button>`;
   }
@@ -613,6 +609,23 @@ async function act(el, e) {
     if (data && w) w.location = data.signedUrl; else if (data) location.href = data.signedUrl;
     return;
   }
+  if (a === 'save-file' || a === 'share-file') {
+    const i = S.d.items.find((x) => x.id === id);
+    const name = i.file_path.split('/').pop().replace(/^[0-9a-f]{8}-/, '');
+    const old = el.innerHTML; el.textContent = 'Preparando…';
+    const { data, error } = await sb.storage.from('faculdade').download(i.file_path);
+    el.innerHTML = old;
+    if (error) return toast('Não consegui pegar o arquivo', error.message, 'x');
+    const file = new File([data], name, { type: data.type });
+    if (a === 'share-file' && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: i.title }); } catch { /* cancelou */ }
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return;
+  }
   if (a === 'copy-provas') {
     const url = location.href.split('#')[0] + '#/provas';
     try { await navigator.clipboard.writeText(url); toast('Link copiado!', 'é só mandar pra turma', 'link'); }
@@ -714,7 +727,7 @@ async function submit(f) {
     }
     if (kind === 'item-new') {
       const files = [...f.files.files];
-      const base = { subject_id: id, kind: v.kind, bimester: v.bimester, is_public: !!v.is_public };
+      const base = { subject_id: id, kind: v.kind, bimester: v.bimester, is_public: false };
       if (!files.length && !v.link.trim()) { S.ui.err = 'Escolha um arquivo ou cole um link.'; return render(); }
       const rows = [];
       if (!files.length) rows.push({ ...base, title: v.title || 'Link', link: v.link.trim() });
@@ -729,7 +742,7 @@ async function submit(f) {
       return toast(`${saved.length} ${saved.length === 1 ? 'item guardado' : 'itens guardados'}!`, 'menos coisa no PC', 'check');
     }
     if (kind === 'item') {
-      const data = { title: v.title, kind: v.kind, bimester: v.bimester, is_public: !!v.is_public };
+      const data = { title: v.title, kind: v.kind, bimester: v.bimester };
       await db(sb.from('items').update(data).eq('id', id));
       Object.assign(S.d.items.find((x) => x.id === id), data);
       return closeSheet();

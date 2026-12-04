@@ -618,8 +618,8 @@ async function act(el, e) {
     if (error) return toast('Não consegui pegar o arquivo', error.message, 'x');
     const file = new File([data], name, { type: data.type });
     if (a === 'share-file' && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: i.title }); } catch { /* cancelou */ }
-      return;
+      try { await navigator.share({ files: [file], title: i.title }); return; }
+      catch (err) { if (err.name === 'AbortError') return; /* o Safari às vezes bloqueia: cai no download */ }
     }
     const url = URL.createObjectURL(file);
     const link = document.createElement('a'); link.href = url; link.download = name; link.click();

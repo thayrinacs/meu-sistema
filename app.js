@@ -257,7 +257,7 @@ const steps = (s) => `<div class="steps ${s === 3 ? 'done' : ''}" style="width:1
   `<div class="${i <= s ? 'on' : ''}"><i></i><span style="${i === s ? 'font-weight:600' : ''}">${l}</span></div>`).join('')}</div>`;
 
 const PER = (n) => `${n}º período`;
-const perNum = (t) => Number(String(t || '').match(/d+/)?.[0]) || 0;
+const perNum = (t) => Number(String(t || '').match(/\d+/)?.[0]) || 0;
 const BIM_ORD = ['1º bimestre', '2º bimestre', 'Recuperação', 'Geral'];
 const bimOrd = (b) => (BIM_ORD.indexOf(b) + 1) || 9;
 

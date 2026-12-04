@@ -600,7 +600,8 @@ async function act(el, e) {
     if (!confirmTwice(el)) return;
     const i = S.d.items.find((x) => x.id === id);
     S.d.items = S.d.items.filter((x) => x.id !== id); S.ui.sheet = null; render();
-    if (i.file_path) await sb.storage.from('faculdade').remove([i.file_path]);
+    // só apaga o arquivo se nenhuma outra matéria usa o mesmo
+    if (i.file_path && !S.d.items.some((x) => x.file_path === i.file_path)) await sb.storage.from('faculdade').remove([i.file_path]);
     return db(sb.from('items').delete().eq('id', id));
   }
   if (a === 'subject-del') {
@@ -609,7 +610,8 @@ async function act(el, e) {
     S.d.subjects = S.d.subjects.filter((x) => x.id !== id);
     S.d.items = S.d.items.filter((x) => x.subject_id !== id);
     S.ui.sheet = null; render();
-    if (paths.length) await sb.storage.from('faculdade').remove(paths);
+    const livres = paths.filter((p) => !S.d.items.some((x) => x.file_path === p));
+    if (livres.length) await sb.storage.from('faculdade').remove(livres);
     return db(sb.from('subjects').delete().eq('id', id));
   }
   if (a === 'open-file') {

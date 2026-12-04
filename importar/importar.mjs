@@ -173,20 +173,29 @@ for (const [i, m] of MATERIAS.entries()) {
   idMat[m.short] = s.id;
 }
 
-const { data: ja } = await sb.from('items').select('file_path');
-const existentes = new Set(ja.map((x) => x.file_path));
+// o que já está lá: precisa ter o item NA MATÉRIA e o arquivo no Storage
+const { data: ja } = await sb.from('items').select('file_path, subject_id');
+const existentes = new Set(ja.map((x) => x.subject_id + x.file_path));
+const { data: noStorage } = await sb.storage.from('faculdade').list(uid, { limit: 10000 });
+const arquivos = new Set((noStorage || []).map((o) => `${uid}/${o.name}`));
 let ok = 0, pulou = 0, erro = 0;
 for (const [n, p] of plano.entries()) {
   const safe = p.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_');
   const dest = `${uid}/${p.hash}-${safe}`;
-  if (existentes.has(dest)) { pulou++; continue; }
+  const temItem = existentes.has(idMat[p.mat] + dest);
+  if (temItem && arquivos.has(dest)) { pulou++; continue; }
   const ext = p.nome.split('.').pop().toLowerCase();
   process.stdout.write(`[${n + 1}/${plano.length}] ${p.titulo.slice(0, 60)}… `);
-  const up = await sb.storage.from('faculdade').upload(dest, fs.readFileSync(p.file), { contentType: MIME[ext] || 'application/octet-stream', upsert: true });
-  if (up.error) { erro++; console.log('ERRO:', up.error.message); continue; }
+  if (!arquivos.has(dest)) {
+    const up = await sb.storage.from('faculdade').upload(dest, fs.readFileSync(p.file), { contentType: MIME[ext] || 'application/octet-stream', upsert: true });
+    if (up.error) { erro++; console.log('ERRO:', up.error.message); continue; }
+    arquivos.add(dest);
+  }
+  if (temItem) { ok++; console.log('arquivo reposto'); continue; }
+  if (process.argv.includes('--so-repor')) { console.log('(item apagado por você, não recriei)'); continue; }
   const ins = await sb.from('items').insert({ subject_id: idMat[p.mat], bimester: p.bim, kind: p.kind, title: p.titulo, file_path: dest, file_size: p.size });
   if (ins.error) { erro++; console.log('ERRO:', ins.error.message); continue; }
-  ok++; console.log('ok');
+  existentes.add(idMat[p.mat] + dest); ok++; console.log('ok');
 }
 console.log(`\nPRONTO: ${ok} enviados, ${pulou} já estavam lá, ${erro} com erro.`);
 if (erro) console.log('Pode rodar de novo: ele tenta só os que faltaram.');

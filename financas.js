@@ -261,12 +261,12 @@ function painel(R) {
     <div class="tiles">
       <div class="card tile">
         <span class="big-num" style="font-size:26px">${R.devo === 0 ? '0' : Math.max(0, faltam)}</span>
-        <span class="tl">${R.devo === 0 ? 'livre!' : faltam >= 0 ? 'dias pra ficar livre' : 'dias além da meta'}</span>
+        <span class="tlab">${R.devo === 0 ? 'livre!' : faltam >= 0 ? 'dias pra ficar livre' : 'dias além da meta'}</span>
         <span class="small muted">meta: ${C.dLong(s.meta)}${R.ultimo ? `<br>no ritmo atual: ${mLab(R.ultimo)}` : ''}</span>
       </div>
       <div class="card tile">
         <span class="big-num" style="font-size:26px">${R.semCartao}</span>
-        <span class="tl">dias sem usar cartão</span>
+        <span class="tlab">dias sem usar cartão</span>
         <span class="small muted">recorde: ${Math.max(s.recorde || 0, R.semCartao)} dias</span>
       </div>
     </div>

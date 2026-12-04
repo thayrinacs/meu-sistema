@@ -1,5 +1,5 @@
 // Guarda as telas pra abrir rápido; sempre tenta a versão nova primeiro.
-const CACHE = 'meu-sistema-v4';
+const CACHE = 'meu-sistema-v5';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg'];
 
 self.addEventListener('install', (e) => {

@@ -267,7 +267,7 @@ function viewFaculdade() {
   const nums = subs.map((s) => perNum(s.semester)).filter(Boolean);
   const maxP = Math.max(2, ...nums);
   const pers = Array.from({ length: maxP }, (_, i) => PER(i + 1));
-  if (!S.ui.sem || !pers.includes(S.ui.sem)) S.ui.sem = PER(nums.length ? Math.max(...nums) : 1);
+  if (!S.ui.semEscolhido || !pers.includes(S.ui.sem)) S.ui.sem = PER(nums.length ? Math.max(...nums) : 1);
   const mine = subs.filter((s) => s.semester === S.ui.sem);
   const ids = new Set(mine.map((s) => s.id));
   const its = S.d.items.filter((i) => ids.has(i.subject_id));
@@ -533,7 +533,7 @@ async function act(el, e) {
   if (a === 'tab') { S.ui.tab = el.dataset.v; return render(); }
   if (a === 'brand') { S.ui.brand = el.dataset.v; return render(); }
   if (a === 'week') { S.ui.week += Number(el.dataset.v); return render(); }
-  if (a === 'sem') { S.ui.sem = el.dataset.v; return render(); }
+  if (a === 'sem') { S.ui.sem = el.dataset.v; S.ui.semEscolhido = true; return render(); }
   if (a === 'open') { S.ui.open = S.ui.open === id ? null : id; return render(); }
   if (a === 'logout') { await sb.auth.signOut(); return; }
 

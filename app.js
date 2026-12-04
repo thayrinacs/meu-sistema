@@ -101,6 +101,14 @@ async function load() {
   S.d = { tasks: tasks.data, posts: posts.data, refs: refs.data, postRefs: postRefs.data, subjects: subjects.data, items: items.data };
 }
 
+// chave do Atalho do iPhone: cria na primeira vez
+async function loadKey() {
+  let { data } = await sb.from('share_keys').select('key').maybeSingle();
+  if (!data) ({ data } = await sb.from('share_keys').insert({}).select('key').single());
+  S.key = data?.key || '';
+  if (S.ui.sheet?.type === 'atalho') render();
+}
+
 async function db(promise) {
   const { data, error } = await promise;
   if (error) { toast('Ops, não salvou', error.message, 'x'); throw error; }
@@ -173,7 +181,10 @@ function viewInicio() {
         <button class="add-dashed" data-act="sheet" data-type="task-future">${ic('plus', 18)}Agendar tarefa ou prova</button>
       </div>
     </div>
-    <div style="text-align:center;margin-top:28px"><button class="pill-btn" data-act="logout">${ic('out', 14)}Sair</button></div>
+    <div class="actions" style="justify-content:center;margin-top:28px">
+      <button class="pill-btn" data-act="sheet" data-type="atalho">${ic('link', 14)}Atalho do iPhone</button>
+      <button class="pill-btn" data-act="logout">${ic('out', 14)}Sair</button>
+    </div>
   </main>`;
 }
 
@@ -412,6 +423,25 @@ function sheet() {
         <button class="btn full">Salvar</button></form>
       <button class="btn danger" data-act="item-del" data-id="${i.id}">Apagar</button>`;
   }
+  if (t === 'atalho') {
+    const fn = `${SUPABASE_URL}/functions/v1/pin-import`;
+    const step = (n, txt) => `<div class="li" style="align-items:flex-start;padding:10px 0"><span class="badge" style="width:28px;height:28px;font-size:13px;border-radius:9px">${n}</span><div class="grow" style="font-size:14px;line-height:1.45">${txt}</div></div>`;
+    html = `<h2>Atalho do iPhone</h2>
+      <p class="small muted" style="margin:0;line-height:1.5">Depois de pronto, no Pinterest é só tocar em Compartilhar e em “Mandar pro meu sistema”.</p>
+      <div class="field">Sua chave (não mande pra ninguém)
+        <div style="display:flex;gap:8px"><input readonly value="${esc(S.key || 'carregando…')}" style="flex:1;min-width:0;font-size:13px"><button class="btn" data-act="copy" data-v="${esc(S.key || '')}">Copiar</button></div></div>
+      <div class="field">Endereço
+        <div style="display:flex;gap:8px"><input readonly value="${esc(fn)}" style="flex:1;min-width:0;font-size:13px"><button class="btn" data-act="copy" data-v="${esc(fn)}">Copiar</button></div></div>
+      <div class="list" style="padding:2px 14px">
+        ${step(1, 'Abra o app <b>Atalhos</b>, toque em <b>+</b> e dê o nome <b>Mandar pro meu sistema</b>.')}
+        ${step(2, 'Toque no <b>i</b> embaixo e ligue <b>Mostrar na Folha de Compartilhamento</b>. Em “Tipos”, deixe só <b>URLs</b>.')}
+        ${step(3, 'Adicione <b>Escolher no Menu</b> com as opções: IPHONE CAPIXABA, Sol de Celine, SHEIN mamãe. Dentro de cada opção, adicione <b>Texto</b> com o mesmo nome.')}
+        ${step(4, 'Depois do menu, adicione <b>Pedir Entrada</b> (texto) com a pergunta “O que eu gostei?”.')}
+        ${step(5, 'Adicione <b>Obter Conteúdo do URL</b>: cole o <b>Endereço</b>, Método <b>POST</b>, Cabeçalho <b>apikey</b> = <span style="overflow-wrap:anywhere">${esc(SUPABASE_KEY)}</span>, Corpo <b>JSON</b> com: <b>url</b> = Entrada do Atalho, <b>brand</b> = Menu Escolhido, <b>note</b> = Entrada Fornecida, <b>key</b> = sua chave.')}
+        ${step(6, 'Adicione <b>Mostrar Notificação</b> com “Salvo!”. Pronto.')}
+      </div>
+      <button class="btn ghost" data-act="copy" data-v="${esc(SUPABASE_KEY)}">Copiar o valor do apikey</button>`;
+  }
   return `<div class="overlay" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
 }
 
@@ -454,18 +484,12 @@ function renderLogin(msg = '') {
     <label class="field">Senha<input type="password" name="password" required autocomplete="current-password" minlength="6"></label>
     ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
     <button class="btn full">Entrar</button>
-    <button type="button" class="btn ghost" id="signup">Criar minha conta (1ª vez)</button>
   </form></div>`;
   const f = document.getElementById('login');
   f.onsubmit = async (e) => {
     e.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: f.email.value, password: f.password.value });
     if (error) renderLogin('E-mail ou senha errados.');
-  };
-  document.getElementById('signup').onclick = async () => {
-    if (!f.reportValidity()) return;
-    const { error } = await sb.auth.signUp({ email: f.email.value, password: f.password.value });
-    renderLogin(error ? error.message : 'Conta criada! Se pedir, confirme pelo e-mail e entre.');
   };
 }
 
@@ -492,7 +516,14 @@ async function act(el, e) {
   const id = el.dataset.id;
   if (a === 'close') { if (e.target === el) closeSheet(); return; }
   e.preventDefault();
-  if (a === 'sheet') return sheetOpen(el.dataset.type, id);
+  if (a === 'sheet') {
+    if (el.dataset.type === 'atalho' && !S.key) loadKey();
+    return sheetOpen(el.dataset.type, id);
+  }
+  if (a === 'copy') {
+    try { await navigator.clipboard.writeText(el.dataset.v); toast('Copiado!', '', 'check'); } catch { /* sem permissão */ }
+    return;
+  }
   if (a === 'tab') { S.ui.tab = el.dataset.v; return render(); }
   if (a === 'brand') { S.ui.brand = el.dataset.v; return render(); }
   if (a === 'week') { S.ui.week += Number(el.dataset.v); return render(); }

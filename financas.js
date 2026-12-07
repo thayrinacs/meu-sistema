@@ -224,8 +224,48 @@ function sugestao(valor) {
   return { passos, resto, economia: sum(antes, (a) => a.eco) };
 }
 
+/* ---------- ponte com Compras (carteira inteligente) ---------- */
+// mês a mês: contas e entradas previstas dos próximos 12 meses + como está a dívida
+export function carteira() {
+  if (!F) return null;
+  const R = resumo();
+  const m0 = mesAtual();
+  const meses = Array.from({ length: 12 }, (_, i) => { const m = addM(m0, i); return { m, contas: contasDoMes(m), entradas: entradaPrevista(m) }; });
+  return {
+    meses, devo: R.devo, ultimo: R.ultimo, meta: F.settings.meta, reserva: F.settings.reserva || 0, semCartao: R.semCartao,
+    verba: F.settings.verbaCompras ?? 30,
+    cards: F.cards.map((c) => ({ id: c.id, name: c.name, rate: c.rate || 0, color: c.color, due: c.due, close: c.close || 0 }))
+  };
+}
+export function setVerba(pct) { F.settings.verbaCompras = Math.max(0, Math.min(100, Math.round(pct))); save(); }
+
+// mês da 1ª parcela de uma compra feita hoje nesse cartão
+export function mesPrimeiraParcela(cid) {
+  const c = card(cid);
+  const d = Number(hoje().slice(8, 10));
+  let m = c.close && d < c.close ? mesAtual() : addM(mesAtual(), 1);
+  if (c.close && c.due < c.close) m = addM(m, 1);
+  return m;
+}
+
+// comprou no cartão: as parcelas entram em Finanças e a sequência sem cartão recomeça
+export function compraNoCartao({ cid, total, n, label }) {
+  n = Math.max(1, n | 0);
+  const first = mesPrimeiraParcela(cid);
+  const parc = r2(total / n);
+  for (let i = 1; i <= n; i++) {
+    const amount = i === n ? r2(total - parc * (n - 1)) : parc;
+    F.bills.push({ id: nid(), card: cid, month: addM(first, i - 1), label: n > 1 ? `${label} ${i}/${n}` : label, amount, note: 'compra', parc: n > 1, paid: null, paidAmount: 0, saved: 0 });
+  }
+  const R = resumo();
+  F.settings.recorde = Math.max(F.settings.recorde || 0, R.semCartao);
+  F.settings.semCartao = hoje();
+  save();
+  return { first, last: addM(first, n - 1), parc };
+}
+
 /* ---------- telas ---------- */
-const TABS = [['painel', 'Painel'], ['dividas', 'Dívidas'], ['entradas', 'Entradas'], ['calendario', 'Calendário'], ['plano', 'Plano']];
+const TABS =[['painel', 'Painel'], ['dividas', 'Dívidas'], ['entradas', 'Entradas'], ['calendario', 'Calendário'], ['plano', 'Plano']];
 
 export function view() {
   if (!F) return '<main class="shell"><div class="empty">carregando…</div></main>';

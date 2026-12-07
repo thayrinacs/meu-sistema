@@ -140,3 +140,45 @@ drop policy if exists dono on finance;
 create policy dono on finance for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on finance to authenticated;
 revoke all on finance from anon;
+
+-- COMPRAS (pastas por loja, produtos, carrinho)
+create table if not exists shop_folders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  parent_id uuid references shop_folders on delete cascade,
+  name text not null,
+  color text,
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+create table if not exists shop_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  folder_id uuid references shop_folders on delete set null,
+  title text not null default '',
+  url text not null default '',
+  image_path text not null default '',
+  price numeric(10,2),
+  target numeric(10,2),
+  prices jsonb not null default '[]'::jsonb,
+  status text not null default 'quero' check (status in ('quero','carrinho','comprado','desisti')),
+  need boolean not null default false,
+  uses int,
+  note text not null default '',
+  plan_month text,
+  paid numeric(10,2),
+  paid_method text,
+  paid_n int,
+  paid_at date,
+  created_at timestamptz not null default now()
+);
+create index if not exists shop_items_folder on shop_items(folder_id);
+create index if not exists shop_folders_parent on shop_folders(parent_id);
+alter table shop_folders enable row level security;
+alter table shop_items enable row level security;
+drop policy if exists dono on shop_folders;
+drop policy if exists dono on shop_items;
+create policy dono on shop_folders for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy dono on shop_items for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on shop_folders, shop_items to authenticated;
+revoke all on shop_folders, shop_items from anon;

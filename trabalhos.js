@@ -14,6 +14,12 @@ export function init(ctx) {
 export async function load() {
   const { data, error } = await C.sb.from('trends').select('*').order('created_at', { ascending: false });
   C.S.d.trends = error ? [] : data.map((t) => ({ ...t, brand: C.normBrand(t.brand) }));
+  const [sn, rv] = await Promise.all([
+    C.sb.from('snippets').select('*').order('created_at'),
+    C.sb.from('reviews').select('*').order('week_start', { ascending: false }).limit(30)
+  ]);
+  C.S.d.snippets = sn.error ? [] : sn.data.map((x) => ({ ...x, brand: C.normBrand(x.brand) }));
+  C.S.d.reviews = rv.error ? [] : rv.data.map((x) => ({ ...x, brand: C.normBrand(x.brand) }));
 }
 
 /* ---------- utilidades ---------- */
@@ -115,6 +121,10 @@ export function legendas() {
   };
   return `<div class="stack">
     <p class="small muted" style="margin:0 2px;line-height:1.5">Na hora de postar: copie a legenda, cole no Instagram e toque em “Postei”.</p>
+    <div class="actions">
+      <button class="pill-btn" data-act="tb-agenda">${ic('clock', 14)}Lembretes na agenda</button>
+      <button class="pill-btn" data-act="sheet" data-type="tb-snips">${ic('edit', 14)}Blocos prontos (${(S.d.snippets || []).filter((x) => C.brandOk(x) || !x.brand).length})</button>
+    </div>
     ${lista.map(card).join('') || '<div class="empty">Nenhum post esperando legenda.</div>'}
     ${feitas.length ? `<details class="card"><summary class="row-between" style="cursor:pointer"><span style="font-weight:600">Já postadas</span><span class="small muted">${feitas.length}</span></summary>
       <div class="stack" style="margin-top:12px">${feitas.map(card).join('')}</div></details>` : ''}
@@ -133,23 +143,33 @@ export function feed() {
   const chips = `<div class="chips" style="margin-bottom:14px">${C.BRAND_LIST.map((b) =>
     `<button class="chip ${brand === b ? 'on' : ''}" data-act="brand" data-v="${esc(b)}">${esc(b)}</button>`).join('')}</div>`;
   const troca = S.ui.troca;
+  const t0 = C.today();
+  const ate = C.iso(C.addDays(new Date(), 13));
+  const stories = S.d.posts.filter((p) => p.brand === brand && p.kind === 'Story' && p.date >= t0 && p.date <= ate)
+    .sort((a, b) => (a.date + (a.post_time || '')).localeCompare(b.date + (b.post_time || '')));
+  const diasSt = [...new Set(stories.map((p) => p.date))];
   const tile = (p) => {
     const img = media(p)[0];
     const kindIc = p.kind === 'Carrossel' ? '<span class="ig-k" aria-label="carrossel"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><rect x="7" y="3" width="14" height="14" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12" stroke="#fff" stroke-width="2" fill="none"/></svg></span>'
       : p.kind === 'Reels' ? '<span class="ig-k" aria-label="reels"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>' : '';
     return `<button class="ig ${troca && S.ui.trocaSel === p.id ? 'sel' : ''} ${p.stage < 3 ? 'plan' : ''}" data-act="tb-tile" data-id="${p.id}" aria-label="${esc(p.title)}">
       ${img ? `<img src="${esc(mediaUrl(img))}" alt="" loading="lazy">` : `<div class="ig-ph" style="background:${cor}14;color:${cor}"><span>${esc(p.title)}</span></div>`}
-      ${kindIc}${p.stage < 3 ? `<span class="ig-when">${C.dShort(p.date)}</span>` : ''}
+      ${kindIc}${p.stage < 3 ? `<span class="ig-when">${C.dShort(p.date)}</span>` : Number(p.stats?.alcance) ? `<span class="ig-st"><svg width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>${nfmt(p.stats.alcance)}</span>` : ''}
     </button>`;
   };
   return `${chips}
     <div class="igp">
       <div class="igp-top">
-        <div class="igp-av" style="border-color:${cor}">${capa ? `<img src="${esc(mediaUrl(media(capa)[0]))}" alt="">` : `<span style="background:${cor}">${iniciais(brand)}</span>`}</div>
+        <div class="igp-av ${diasSt.length ? 'ring' : ''}" style="border-color:${cor}" ${diasSt.length ? `role="button" data-act="tb-story" data-v="${diasSt[0]}" aria-label="Ver stories"` : ''}>${capa ? `<img src="${esc(mediaUrl(media(capa)[0]))}" alt="">` : `<span style="background:${cor}">${iniciais(brand)}</span>`}</div>
         <div class="igp-n"><div><b>${postados}</b><span>posts</span></div><div><b>${posts.length - postados}</b><span>planejados</span></div></div>
       </div>
       <div class="igp-h">@${esc(HANDLE[brand] || brand.toLowerCase().replace(/\s+/g, ''))}</div>
+      <div class="hl">
+        ${diasSt.map((d) => { const f = stories.find((p) => p.date === d && media(p)[0]); return `<button class="hl-i" data-act="tb-story" data-v="${d}"><span class="hl-c" style="border-color:${cor}">${f ? `<img src="${esc(mediaUrl(media(f)[0]))}" alt="">` : `<b style="color:${cor}">${C.parse(d).getDate()}</b>`}</span><span class="hl-l">${d === t0 ? 'hoje' : C.dShort(d)}</span></button>`; }).join('')}
+        <button class="hl-i" data-act="tb-novo" data-v="" data-kind="Story"><span class="hl-c add">${ic('plus', 20)}</span><span class="hl-l">story</span></button>
+      </div>
     </div>
+    ${melhorHorario(brand)}
     <div class="row-between" style="margin:12px 2px 8px">
       <span class="small muted">${troca ? (S.ui.trocaSel ? 'Agora toque no post pra trocar de lugar' : 'Toque no primeiro post') : 'Os planejados mostram o dia no canto'}</span>
       <button class="pill-btn ${troca ? 'dark' : ''}" data-act="tb-troca">${troca ? 'Pronto' : 'Trocar ordem'}</button>
@@ -221,6 +241,20 @@ export function sheet(sh) {
           <button class="btn ghost" data-act="copy" data-v="${esc(instrucoes())}" ${S.key ? '' : 'disabled'}>${S.key ? 'Copiar instruções' : 'Carregando…'}</button>
         </div></details>`;
   }
+  if (sh.type === 'tb-snips') {
+    const lista = (S.d.snippets || []).filter((x) => S.ui.brand === 'Todos' || !x.brand || x.brand === S.ui.brand);
+    return `<h2>Blocos prontos</h2>
+      <p class="small muted" style="margin:0;line-height:1.5">Hashtags e frases que você usa sempre. Dentro do post, um toque cola o bloco no fim da legenda.</p>
+      ${lista.map((x) => `<div class="card stack" style="gap:6px;padding:12px 14px">
+        <div class="row-between"><span style="font-weight:600;font-size:14px">${esc(x.label)}</span><span class="brand" style="color:${C.BRANDS[x.brand] || '#555'}">${esc(x.brand || 'todas')}</span></div>
+        <div class="small" style="white-space:pre-wrap;line-height:1.45;color:var(--mute)">${esc(x.body)}</div>
+        <button class="linkish neg" data-act="tb-snip-del" data-id="${x.id}">Apagar</button></div>`).join('') || '<div class="empty" style="padding:8px">Nenhum bloco ainda.</div>'}
+      <form class="stack" data-form="tb-snip">
+        <div class="two"><label class="field">Nome<input name="label" required placeholder="ex.: hashtags verão"></label>
+        <label class="field">Marca<select name="brand"><option value="">Todas</option>${C.BRAND_LIST.map((b) => `<option ${S.ui.brand === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label></div>
+        <label class="field">Texto<textarea name="body" required placeholder="#soldeceline #oculosdesol ..." style="min-height:90px"></textarea></label>
+        <button class="btn full">Salvar bloco</button></form>`;
+  }
   if (sh.type === 'tb-trend-new') {
     return `<h2>Salvar um viral</h2><form class="stack" data-form="tb-trend">
       <label class="field">Link do reel ou post<input name="url" inputmode="url" placeholder="https://instagram.com/reel/..."></label>
@@ -252,7 +286,7 @@ export async function act(el, a, id) {
   if (a === 'tb-pv') { S.ui.pv = el.dataset.v; return C.render(); }
   if (a === 'tb-mes') { S.ui.mes = (S.ui.mes || 0) + Number(el.dataset.v); S.ui.dia = null; return C.render(); }
   if (a === 'tb-dia') { S.ui.dia = el.dataset.v; return C.render(); }
-  if (a === 'tb-novo') { S.ui.err = ''; S.ui.sheet = { type: 'post-new', date: el.dataset.v || C.today(), brand: S.ui.tab === 'feed' ? S.ui.feedBrand : null }; return C.render(); }
+  if (a === 'tb-novo') { S.ui.err = ''; S.ui.sheet = { type: 'post-new', date: el.dataset.v || C.today(), brand: S.ui.tab === 'feed' ? S.ui.feedBrand : null, kind: el.dataset.kind || null }; return C.render(); }
   if (a === 'tb-troca') { S.ui.troca = !S.ui.troca; S.ui.trocaSel = null; return C.render(); }
   if (a === 'tb-tile') {
     if (!S.ui.troca) { S.ui.err = ''; S.ui.sheet = { type: 'post', id }; return C.render(); }
@@ -296,6 +330,37 @@ export async function act(el, a, id) {
     S.ui.sheet = { type: 'post', id: row.id }; C.render();
     return C.toast('Virou post!', 'escolha o dia e escreva a legenda', 'check');
   }
+  if (a === 'tb-snip') {
+    const x = S.d.snippets.find((y) => y.id === id);
+    const ta = document.querySelector('[data-form="post"] textarea[name="caption"]');
+    if (!x || !ta) return;
+    ta.value = ta.value.trim() ? `${ta.value.replace(/\s+$/, '')}\n\n${x.body}` : x.body;
+    ta.focus();
+    return C.toast('Bloco colado', 'lembre de salvar o post', 'check');
+  }
+  if (a === 'tb-snip-del') {
+    S.d.snippets = S.d.snippets.filter((x) => x.id !== id); C.render();
+    return C.db(C.sb.from('snippets').delete().eq('id', id));
+  }
+  if (a === 'tb-agenda') return agenda(el.dataset.todos === '1');
+  if (a === 'tb-story') {
+    const brand = S.ui.feedBrand;
+    const ids = S.d.posts.filter((p) => p.brand === brand && p.kind === 'Story' && p.date >= C.today())
+      .sort((x, y) => (x.date + (x.post_time || '')).localeCompare(y.date + (y.post_time || ''))).map((p) => p.id);
+    const i = Math.max(0, ids.findIndex((pid) => S.d.posts.find((p) => p.id === pid).date === el.dataset.v));
+    S.ui.sheet = { type: 'tb-story', ids, i }; return C.render();
+  }
+  if (a === 'tb-story-nav') {
+    const sh = S.ui.sheet;
+    const i = sh.i + Number(el.dataset.v);
+    if (i < 0 || i >= sh.ids.length) { S.ui.sheet = null; return C.render(); }
+    sh.i = i; return C.render();
+  }
+  if (a === 'tb-story-close') { S.ui.sheet = null; return C.render(); }
+  if (a === 'tb-revisao') {
+    try { await navigator.clipboard.writeText(el.dataset.v); C.toast('Pedido copiado!', 'cole numa conversa da Claude Code', 'check'); } catch { /* sem permissão */ }
+    return;
+  }
   if (a === 'tb-trend-del') {
     S.d.trends = S.d.trends.filter((x) => x.id !== id); C.render();
     return C.db(C.sb.from('trends').delete().eq('id', id));
@@ -304,6 +369,12 @@ export async function act(el, a, id) {
 
 export async function submit(f, v) {
   const S = C.S;
+  if (f.dataset.form === 'tb-snip') {
+    const row = await C.db(C.sb.from('snippets').insert({ label: v.label.trim(), brand: v.brand, body: v.body.trim() }).select().single());
+    row.brand = C.normBrand(row.brand);
+    S.d.snippets.push(row); C.render();
+    return C.toast('Bloco salvo!', '', 'check');
+  }
   if (f.dataset.form === 'tb-trend') {
     if (!v.url.trim() && !v.hook.trim() && !v.idea.trim()) return C.toast('Coloque pelo menos o link ou a ideia', '', 'x');
     const row = await C.db(C.sb.from('trends').insert({
@@ -358,5 +429,133 @@ async function subirArtes(input) {
   } catch (e) {
     if (st) st.textContent = '';
     C.toast('Não consegui subir a arte', e.message || '', 'x');
+  }
+}
+
+/* ---------- quando posta melhor (por marca) ---------- */
+const DIAS_L = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const STATS = [['alcance', 'Alcance'], ['curtidas', 'Curtidas'], ['comentarios', 'Comentários'], ['salvos', 'Salvos'], ['compartilhamentos', 'Compart.']];
+
+function melhorHorario(brand) {
+  const com = C.S.d.posts.filter((p) => p.brand === brand && p.stage === 3 && Number(p.stats?.alcance) > 0);
+  const head = '<summary class="row-between" style="cursor:pointer"><span style="font-weight:600">Quando posta melhor</span><span class="small muted">' + com.length + ' com resultado</span></summary>';
+  if (com.length < 3) {
+    return `<details class="card" style="margin-top:12px">${head}<div class="small muted" style="line-height:1.5;margin-top:10px">Depois de postar, abra o post e anote o alcance (o Instagram mostra em “Ver insights”). Com 3 posts anotados eu calculo o melhor dia e horário da ${esc(brand)}.</div></details>`;
+  }
+  const media2 = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const grupo = (key) => {
+    const g = {};
+    com.forEach((p) => { const k = key(p); if (k != null) (g[k] ||= []).push(Number(p.stats.alcance)); });
+    return Object.entries(g).map(([k, v]) => [k, media2(v), v.length]).sort((a, b) => b[1] - a[1]);
+  };
+  const dias = grupo((p) => C.parse(p.date).getDay());
+  const horas = grupo((p) => (p.post_time ? Number(p.post_time.slice(0, 2)) : null));
+  const max = Math.max(...dias.map((x) => x[1]), ...horas.map((x) => x[1]));
+  const barras = (lista, lab) => lista.slice(0, 4).map(([k, v, n]) => `<div class="bar"><span>${lab(k)}</span><i><b style="width:${Math.max(4, (v / max) * 100)}%"></b></i><span>${nfmt(Math.round(v))}<small> · ${n}</small></span></div>`).join('');
+  const top = [...com].sort((a, b) => b.stats.alcance - a.stats.alcance)[0];
+  const salva = [...com].sort((a, b) => ((Number(b.stats.salvos) || 0) + (Number(b.stats.compartilhamentos) || 0)) - ((Number(a.stats.salvos) || 0) + (Number(a.stats.compartilhamentos) || 0)))[0];
+  return `<details class="card" style="margin-top:12px" open>${head}
+    <div class="stack" style="gap:12px;margin-top:12px">
+      <div class="fmsg" style="margin:0">Melhor dia: <b>${DIAS_L[dias[0][0]]}</b>${horas.length ? ` · melhor horário: <b>${horas[0][0]}h</b>` : ''}</div>
+      <div><div class="label" style="margin-bottom:6px">Alcance médio por dia</div>${barras(dias, (k) => DIAS_L[k].slice(0, 3))}</div>
+      ${horas.length ? `<div><div class="label" style="margin-bottom:6px">Por horário</div>${barras(horas, (k) => `${k}h`)}</div>` : '<div class="small muted">Preencha o horário dos posts pra ver o melhor horário.</div>'}
+      <div class="small" style="line-height:1.5">Maior alcance: <b>${esc(top.title)}</b> (${nfmt(top.stats.alcance)})${salva && (Number(salva.stats.salvos) || Number(salva.stats.compartilhamentos)) ? `<br>Mais salvo e compartilhado: <b>${esc(salva.title)}</b>` : ''}</div>
+      <div class="small muted">O número pequeno é quantos posts entraram na média: com poucos posts, é só uma pista.</div>
+    </div></details>`;
+}
+
+/* ---------- resultado do post (aparece no post já postado) ---------- */
+export function statsField(p) {
+  if (p.stage !== 3) return '';
+  const st = p.stats || {};
+  return `<div class="field">Resultado (olhe nos insights uns 3 dias depois)
+    <div class="statgrid">${STATS.map(([k, l]) => `<label><span>${l}</span><input name="st_${k}" inputmode="numeric" value="${esc(st[k] ?? '')}"></label>`).join('')}</div></div>`;
+}
+export function readStats(v, p) {
+  if (!('st_alcance' in v)) return null;
+  const st = { ...(p.stats || {}) };
+  STATS.forEach(([k]) => { const n = String(v['st_' + k] ?? '').replace(/\D/g, ''); if (n) st[k] = Number(n); else delete st[k]; });
+  return st;
+}
+
+/* ---------- blocos prontos dentro do post ---------- */
+export function snipChips(p) {
+  const lista = (C.S.d.snippets || []).filter((x) => !x.brand || x.brand === p.brand);
+  if (!lista.length) return '<span class="small muted" style="font-weight:400">Crie blocos de hashtags e frases em Posts > Legendas > Blocos prontos.</span>';
+  return `<div class="chips" style="flex-wrap:wrap">${lista.map((x) => `<button type="button" class="chip" data-act="tb-snip" data-id="${x.id}">+ ${esc(x.label)}</button>`).join('')}</div>`;
+}
+
+/* ---------- revisão da semana ---------- */
+export function revisao(w) {
+  const S = C.S;
+  const t0 = C.today();
+  const posts = S.d.posts.filter((p) => p.date >= w.a && p.date <= w.b && C.brandOk(p));
+  const revs = (S.d.reviews || []).filter((r) => r.week_start === w.a && C.brandOk(r));
+  const domingo = new Date().getDay() === 0 || new Date().getDay() === 6;
+  const postados = posts.filter((p) => p.stage === 3);
+  if (!revs.length && !postados.length && !(w.a <= t0 && t0 <= w.b && domingo)) return '';
+  const faltam = postados.filter((p) => !Number(p.stats?.alcance) && p.date < t0);
+  const top = postados.filter((p) => Number(p.stats?.alcance)).sort((a, b) => b.stats.alcance - a.stats.alcance)[0];
+  const ini = C.parse(w.a);
+  const pedido = `Faz a revisão da semana de ${ini.getDate()}/${ini.getMonth() + 1} no meu sistema${S.ui.brand !== 'Todos' ? ` (só ${S.ui.brand})` : ''}: o que funcionou, o que não funcionou e já monta a próxima semana.`;
+  return `<div class="card stack" style="gap:10px">
+    <div class="row-between"><span style="font-size:15px;font-weight:600">Revisão da semana</span><span class="small muted">${postados.length} de ${posts.length} postados</span></div>
+    ${top ? `<div class="small">Melhor da semana: <b>${esc(top.title)}</b> · ${nfmt(top.stats.alcance)} de alcance</div>` : ''}
+    ${faltam.length ? `<div class="small muted">Anote o resultado pra revisão ficar boa:</div><div class="chips" style="flex-wrap:wrap">${faltam.map((p) => `<button class="chip" data-act="sheet" data-type="post" data-id="${p.id}">${esc(p.title)}</button>`).join('')}</div>` : ''}
+    ${revs.map((r) => `<div class="caption" style="max-height:none">${revs.length > 1 || r.brand ? `<b style="color:${C.BRANDS[r.brand] || 'inherit'}">${esc(r.brand)}</b>\n` : ''}${esc(r.body)}</div>`).join('')}
+    <button class="btn ${revs.length ? 'ghost' : ''}" data-act="tb-revisao" data-v="${esc(pedido)}">${revs.length ? 'Pedir outra revisão' : 'Pedir revisão pra Claude Code'}</button>
+  </div>`;
+}
+
+/* ---------- stories: prévia em tela cheia ---------- */
+export function storyViewer(sh) {
+  const S = C.S;
+  const p = S.d.posts.find((x) => x.id === sh.ids[sh.i]);
+  if (!p) return '';
+  const img = media(p)[0];
+  const cor = C.BRANDS[p.brand] || '#555';
+  return `<div class="story-wrap" role="dialog" aria-modal="true" aria-label="Prévia dos stories">
+    <div class="story">
+      <div class="st-bars">${sh.ids.map((_, i) => `<i class="${i < sh.i ? 'done' : i === sh.i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="st-top"><span class="st-av" style="background:${cor}">${iniciais(p.brand)}</span><b>${esc(HANDLE[p.brand] || p.brand)}</b><span>${C.dShort(p.date)}${p.post_time ? ` · ${esc(p.post_time)}` : ''}</span>
+        <button class="st-x" data-act="tb-story-close" aria-label="Fechar">${ic('x', 22, '#fff', 2.4)}</button></div>
+      ${img ? `<img src="${esc(mediaUrl(img))}" alt="">` : `<div class="st-ph" style="background:linear-gradient(160deg,${cor},#1A1A1A)"><b>${esc(p.title)}</b>${p.notes ? `<span>${esc(p.notes)}</span>` : ''}<small>sem arte ainda</small></div>`}
+      <button class="st-nav l" data-act="tb-story-nav" data-v="-1" aria-label="Anterior"></button>
+      <button class="st-nav r" data-act="tb-story-nav" data-v="1" aria-label="Próximo"></button>
+      <button class="st-edit" data-act="sheet" data-type="post" data-id="${p.id}">Abrir o story</button>
+    </div></div>`;
+}
+
+/* ---------- lembretes: arquivo de agenda (.ics) com alarme na hora de postar ---------- */
+async function agenda(todos) {
+  const S = C.S;
+  const t0 = C.today();
+  const app = location.href.split('#')[0] + '#/trabalhos';
+  const chave = (p) => `${p.date} ${p.post_time || ''}`;
+  const lista = S.d.posts.filter((p) => p.stage < 3 && p.date >= t0 && C.brandOk(p) && (todos || localStorage.getItem('agenda:' + p.id) !== chave(p)));
+  if (!lista.length) return C.toast('Tudo já está na agenda', 'só entram posts novos ou que mudaram de dia', 'check');
+  const e = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  const dt = (d, t) => d.replace(/-/g, '') + 'T' + (t || '10:00').replace(':', '').padEnd(4, '0') + '00';
+  const fold = (l) => { const c = [...l]; const out = []; for (let i = 0; i < c.length; i += 60) out.push((i ? ' ' : '') + c.slice(i, i + 60).join('')); return out.join('\r\n'); };
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const ev = lista.map((p) => [
+    'BEGIN:VEVENT', `UID:${p.id}@meu-sistema`, `DTSTAMP:${stamp}`, `DTSTART:${dt(p.date, p.post_time)}`, 'DURATION:PT15M',
+    `SUMMARY:${e(`Postar: ${p.title} (${p.brand})`)}`,
+    `DESCRIPTION:${e(`${p.kind}${p.caption ? `\n\nLEGENDA:\n${p.caption}` : '\n\n(sem legenda ainda)'}\n\nAbrir no sistema: ${app}`)}`,
+    `URL:${app}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${e(`Hora de postar: ${p.title}`)}`, 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT'
+  ].map(fold).join('\r\n'));
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//meu-sistema//posts//PT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...ev, 'END:VCALENDAR'].join('\r\n');
+  const w = window.open('', '_blank');
+  try {
+    const path = `${C.uid()}/agenda/${crypto.randomUUID()}.ics`;
+    const { error } = await C.sb.storage.from('refs').upload(path, new Blob([ics], { type: 'text/calendar' }), { contentType: 'text/calendar' });
+    if (error) throw error;
+    const url = mediaUrl(path);
+    if (w) w.location = url; else location.href = url;
+    lista.forEach((p) => localStorage.setItem('agenda:' + p.id, chave(p)));
+    C.toast(`${lista.length} ${lista.length === 1 ? 'lembrete' : 'lembretes'}`, 'toque em “Adicionar tudo” na agenda', 'check');
+  } catch (err) {
+    w?.close();
+    C.toast('Não consegui criar os lembretes', err.message || '', 'x');
   }
 }

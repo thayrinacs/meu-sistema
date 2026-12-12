@@ -20,7 +20,7 @@ const LEVEL = 500;
 
 const S = {
   session: null,
-  d: { tasks: [], posts: [], refs: [], postRefs: [], subjects: [], items: [], trends: [] },
+  d: { tasks: [], posts: [], refs: [], postRefs: [], subjects: [], items: [], trends: [], snippets: [], reviews: [] },
   ui: { tab: 'posts', brand: 'Todos', week: 0, open: null, sem: null, sheet: null, pop: null, err: '' },
   urls: {}
 };
@@ -238,6 +238,7 @@ function viewTrabalhos() {
           <div class="row-between"><span style="font-size:15px;font-weight:600">Meta da semana</span><span class="big-num" style="font-size:18px">${posted}/${posts.length} <span class="small muted" style="font-family:Inter;font-weight:500">postados</span></span></div>
           <div class="track"><div class="fill" style="width:${posts.length ? (posted / posts.length) * 100 : 0}%"></div></div>
         </div>
+        ${Tb.revisao(w)}
         ${posts.map(postCard).join('') || '<div class="empty">Nenhum post nessa semana.</div>'}
         <button class="add-dashed" data-act="tb-novo" data-v="${S.ui.week === 0 ? today() : w.a}">${ic('plus', 18)}Novo post</button>
         <button class="linkish" style="text-align:center;padding:6px" data-act="sheet" data-type="tb-claude">Pedir pra Claude Code montar a semana</button>
@@ -360,6 +361,7 @@ function sheet() {
   if (!sh) return '';
   let html = '';
   const t = sh.type;
+  if (t === 'tb-story') return Tb.storyViewer(sh);
   if (t === 'task-future') {
     html = `<h2>Agendar</h2><form class="stack" data-form="task-future">
       <label class="field">O quê<input name="title" required placeholder="ex.: Prova de recuperação ArqComp"></label>
@@ -369,7 +371,7 @@ function sheet() {
       <button class="btn full">Salvar</button></form>`;
   }
   if (t === 'post-new' || t === 'post') {
-    const p = t === 'post' ? S.d.posts.find((x) => x.id === sh.id) : { brand: sh.brand || (S.ui.brand !== 'Todos' ? S.ui.brand : BRAND_LIST[0]), kind: 'Post único', date: sh.date || today(), stage: 0 };
+    const p = t === 'post' ? S.d.posts.find((x) => x.id === sh.id) : { brand: sh.brand || (S.ui.brand !== 'Todos' ? S.ui.brand : BRAND_LIST[0]), kind: sh.kind || 'Post único', date: sh.date || today(), stage: 0 };
     if (!p) return '';
     const linked = t === 'post' ? S.d.postRefs.filter((x) => x.post_id === p.id).map((x) => S.d.refs.find((r) => r.id === x.ref_id)).filter(Boolean) : [];
     html = `<h2>${t === 'post' ? 'Post' : 'Novo post'}</h2>
@@ -382,13 +384,13 @@ function sheet() {
         <div class="two"><label class="field">Dia<input type="date" name="date" value="${p.date}"></label>
         <label class="field">Horário<input type="time" name="post_time" value="${esc(p.post_time || '')}"></label></div>
         ${t === 'post-new' ? '<label class="ck"><input type="checkbox" name="ja"> Já foi postado (pra montar o feed)</label>' : ''}
-        ${t === 'post' ? `${Tb.mediaField(p)}
+        ${t === 'post' ? `${Tb.statsField(p)}${Tb.mediaField(p)}
         <div class="field">Referências
           <div class="thumbs">${linked.map((r) => r.image_path ? `<img src="${esc(refImg(r))}" alt="">` : '<div class="ph"></div>').join('')}
           <button type="button" class="ph" data-act="sheet" data-type="pick-refs" data-id="${p.id}" style="border:1.5px dashed #CFCFC8;display:flex;align-items:center;justify-content:center;background:#fff" aria-label="Ligar referências">${ic('plus', 18)}</button></div>
         </div>
         <label class="field">Prompt<textarea name="prompt">${esc(p.prompt)}</textarea></label>
-        <label class="field"><span class="row-between">Legenda${p.caption ? `<button type="button" class="linkish" data-act="tb-copiar" data-id="${p.id}">Copiar</button>` : ''}</span><textarea name="caption" style="min-height:140px">${esc(p.caption)}</textarea></label>
+        <label class="field"><span class="row-between">Legenda${p.caption ? `<button type="button" class="linkish" data-act="tb-copiar" data-id="${p.id}">Copiar</button>` : ''}</span><textarea name="caption" style="min-height:140px">${esc(p.caption)}</textarea>${Tb.snipChips(p)}</label>
         <label class="field">Link da arte final<input name="art_url" value="${esc(p.art_url)}" placeholder="Canva, Drive…"></label>
         <label class="field">Observações<textarea name="notes" style="min-height:70px">${esc(p.notes)}</textarea></label>` : ''}
         <button class="btn full">Salvar</button>
@@ -740,6 +742,8 @@ async function submit(f) {
       const data = { title: v.title, brand: v.brand, kind: v.kind, date: v.date || today(), post_time: v.post_time || '' };
       if (id) {
         Object.assign(data, { prompt: v.prompt, caption: v.caption, art_url: v.art_url, notes: v.notes });
+        const st = Tb.readStats(v, S.d.posts.find((x) => x.id === id));
+        if (st) data.stats = st;
         await db(sb.from('posts').update(data).eq('id', id));
         Object.assign(S.d.posts.find((x) => x.id === id), data);
         toast('Salvo', '', 'check');
@@ -818,7 +822,7 @@ async function submit(f) {
 
 Fin.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
 Cp.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
-Tb.init({ sb, S, esc, ic, toast, render, uid, today, parse, dLong, dShort, db, loadKey, postCard: (p) => postCard(p), brandOk: (x) => brandOk(x), normBrand, marcarPostado,
+Tb.init({ sb, S, esc, ic, toast, render, uid, today, parse, iso, addDays, dLong, dShort, db, loadKey, postCard: (p) => postCard(p), brandOk: (x) => brandOk(x), normBrand, marcarPostado,
   BRANDS, BRAND_LIST, MESES, SUPABASE_URL, SUPABASE_KEY });
 
 $app.addEventListener('click', (e) => {

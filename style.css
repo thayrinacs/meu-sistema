@@ -240,3 +240,49 @@ h1,h2,h3{margin:0}
 .cores input:checked+span{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
 details summary{list-style:none}
 details summary::-webkit-details-marker{display:none}
+
+/* trabalhos: subabas, mês, legendas, feed, em alta */
+.seg button{white-space:nowrap}
+@media(max-width:400px){.seg button{padding:10px 4px;font-size:13px}}
+.seg.mini{padding:3px;border-radius:12px;margin-bottom:12px}
+.seg.mini button{padding:7px;font-size:13px;border-radius:9px}
+.mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.mcal b{font-size:11px;color:var(--mute2);padding-bottom:4px}
+.mcal .cd{aspect-ratio:1;max-height:54px;border:none;background:#F7F7F4;border-radius:12px;font-size:13px;font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;color:var(--ink)}
+.mcal .cd .dots{display:flex;gap:3px;height:7px}
+.mcal .cd .dots i{width:7px;height:7px;border-radius:50%;display:block}
+.mcal .cd.hoje{box-shadow:inset 0 0 0 2px var(--ink);font-weight:700}
+.mcal .cd.sel{background:var(--ink);color:#fff}
+.mcal .cd.sel .dots i{box-shadow:0 0 0 1.5px #fff !important}
+.ldot{display:inline-block;width:9px;height:9px;border-radius:50%}
+.caption{white-space:pre-wrap;font-size:14px;line-height:1.5;background:#F7F7F4;border-radius:12px;padding:12px;max-height:220px;overflow:auto}
+.cap-thumb{width:52px;height:65px;object-fit:cover;border-radius:9px;flex:none}
+.igp{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.igp-top{display:flex;align-items:center;gap:22px}
+.igp-av{width:76px;height:76px;border-radius:50%;padding:3px;border:2px solid;flex:none}
+.igp-av img,.igp-av span{width:100%;height:100%;border-radius:50%;object-fit:cover;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px}
+.igp-n{display:flex;gap:26px}
+.igp-n div{display:flex;flex-direction:column;align-items:center}
+.igp-n b{font-size:17px}
+.igp-n span{font-size:12.5px;color:var(--mute)}
+.igp-h{font-weight:600;font-size:14px;margin-top:10px}
+.iggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-radius:6px;overflow:hidden}
+.ig{position:relative;aspect-ratio:3/4;border:none;padding:0;background:#EDEDE8;overflow:hidden;display:block;width:100%}
+.ig img{width:100%;height:100%;object-fit:cover;display:block}
+.ig-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:10px;text-align:center;font-size:12px;font-weight:600;line-height:1.3}
+.ig-ph span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.ig-k{position:absolute;top:7px;right:7px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));display:flex}
+.ig-when{position:absolute;left:6px;bottom:6px;background:rgba(26,26,26,.78);color:#fff;font-size:10.5px;font-weight:600;border-radius:999px;padding:3px 7px}
+.ig.sel{outline:3px solid var(--green);outline-offset:-3px}
+.ig.sel::after{content:'';position:absolute;inset:0;background:rgba(31,157,85,.18)}
+.tagv{font-size:11px;font-weight:700;background:var(--green-bg);color:var(--green-ink);border-radius:999px;padding:4px 9px;flex:none;white-space:nowrap}
+.idea{font-size:13.5px;line-height:1.5;background:var(--blue-bg);color:#123C78;border-radius:12px;padding:10px 12px}
+.trend.usada{opacity:.6}
+.mthumb{position:relative;width:64px;height:80px}
+.mthumb img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.mx{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:0}
+.mcapa{position:absolute;left:4px;bottom:4px;border:none;background:rgba(255,255,255,.92);border-radius:999px;font-size:10px;font-weight:700;padding:2px 6px}
+.addm{border:1.5px dashed #CFCFC8;display:flex !important;align-items:center;justify-content:center;background:#fff;cursor:pointer}
+.igprev{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:14px;gap:0;scrollbar-width:none;flex:none}
+.igprev img{flex:none;width:100%;aspect-ratio:4/5;object-fit:cover;scroll-snap-align:start;display:block}
+.igprev.multi img{width:88%;margin-right:6px;border-radius:12px}

@@ -2,12 +2,15 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_KEY, NOME } from './config.js';
 import * as Fin from './financas.js';
 import * as Cp from './compras.js';
+import * as Tb from './trabalhos.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
 
 const BRANDS = { 'IPHONE CAPIXABA': '#004AAD', 'Sol de Celine': '#B4561F', 'SHEIN mamãe': '#6B4FA8' };
 const BRAND_LIST = Object.keys(BRANDS);
+// o Atalho do iPhone às vezes manda a marca com espaço sobrando ("Sol de Celine "): aqui sempre volta pro nome certo
+const normBrand = (b) => { const t = String(b ?? '').replace(/\s+/g, ' ').trim(); return BRAND_LIST.find((x) => x.toLowerCase() === t.toLowerCase()) || t; };
 const KINDS = ['Post único', 'Carrossel', 'Story', 'Reels'];
 const STAGES = ['Ideia', 'Prompt', 'Arte', 'Postado'];
 const NEXT = ['Escrever prompt', 'Marcar arte pronta', 'Marcar como postado'];
@@ -17,7 +20,7 @@ const LEVEL = 500;
 
 const S = {
   session: null,
-  d: { tasks: [], posts: [], refs: [], postRefs: [], subjects: [], items: [] },
+  d: { tasks: [], posts: [], refs: [], postRefs: [], subjects: [], items: [], trends: [] },
   ui: { tab: 'posts', brand: 'Todos', week: 0, open: null, sem: null, sheet: null, pop: null, err: '' },
   urls: {}
 };
@@ -109,7 +112,8 @@ async function load() {
   ]);
   const err = [tasks, posts, refs, postRefs, subjects, items].find((r) => r.error);
   if (err) throw err.error;
-  S.d = { tasks: tasks.data, posts: posts.data, refs: refs.data, postRefs: postRefs.data, subjects: subjects.data, items: items.data };
+  const nb = (x) => ({ ...x, brand: normBrand(x.brand) });
+  S.d = { ...S.d, tasks: tasks.data, posts: posts.data.map(nb), refs: refs.data.map(nb), postRefs: postRefs.data, subjects: subjects.data, items: items.data };
 }
 
 // chave do Atalho do iPhone: cria na primeira vez
@@ -117,7 +121,7 @@ async function loadKey() {
   let { data } = await sb.from('share_keys').select('key').maybeSingle();
   if (!data) ({ data } = await sb.from('share_keys').insert({}).select('key').single());
   S.key = data?.key || '';
-  if (S.ui.sheet?.type === 'atalho') render();
+  if (S.ui.sheet?.type === 'atalho' || S.ui.sheet?.type === 'tb-claude') render();
 }
 
 async function db(promise) {
@@ -212,14 +216,18 @@ function brandChips() {
 const brandOk = (x) => S.ui.brand === 'Todos' || x.brand === S.ui.brand;
 
 function viewTrabalhos() {
-  const refsTab = S.ui.tab === 'refs';
+  const tab = ['posts', 'feed', 'refs', 'alta'].includes(S.ui.tab) ? S.ui.tab : 'posts';
   let body = '';
-  if (!refsTab) {
-    const w = weekRange(S.ui.week);
-    const posts = S.d.posts.filter((p) => p.date >= w.a && p.date <= w.b && brandOk(p));
-    const posted = posts.filter((p) => p.stage === 3).length;
-    const end = parse(w.b);
-    body = `
+  if (tab === 'posts') {
+    const pv = S.ui.pv || 'semana';
+    if (pv === 'mes') body = Tb.mes();
+    else if (pv === 'legendas') body = Tb.legendas();
+    else {
+      const w = weekRange(S.ui.week);
+      const posts = S.d.posts.filter((p) => p.date >= w.a && p.date <= w.b && brandOk(p)).sort((a, b) => (a.date + (a.post_time || '')).localeCompare(b.date + (b.post_time || '')));
+      const posted = posts.filter((p) => p.stage === 3).length;
+      const end = parse(w.b);
+      body = `
       <div class="week">
         <button class="icon-btn" data-act="week" data-v="-1" aria-label="Semana anterior">${ic('left', 20)}</button>
         <span style="font-weight:600;font-size:14px">${S.ui.week === 0 ? 'Esta semana' : `${w.mon.getDate()} ${MES[w.mon.getMonth()]} a ${end.getDate()} ${MES[end.getMonth()]}`}</span>
@@ -231,22 +239,30 @@ function viewTrabalhos() {
           <div class="track"><div class="fill" style="width:${posts.length ? (posted / posts.length) * 100 : 0}%"></div></div>
         </div>
         ${posts.map(postCard).join('') || '<div class="empty">Nenhum post nessa semana.</div>'}
-        <button class="add-dashed" data-act="sheet" data-type="post-new">${ic('plus', 18)}Novo post</button>
+        <button class="add-dashed" data-act="tb-novo" data-v="${S.ui.week === 0 ? today() : w.a}">${ic('plus', 18)}Novo post</button>
+        <button class="linkish" style="text-align:center;padding:6px" data-act="sheet" data-type="tb-claude">Pedir pra Claude Code montar a semana</button>
       </div>`;
+    }
+    body = Tb.subTabs() + brandChips() + body;
+  } else if (tab === 'feed') {
+    body = Tb.feed();
+  } else if (tab === 'alta') {
+    body = brandChips() + Tb.alta();
   } else {
     const refs = S.d.refs.filter(brandOk);
-    body = `
+    body = brandChips() + `
       <button class="add-dashed" data-act="sheet" data-type="ref-new">${ic('plus', 18, '#E60023', 2.4)}Mandar do Pinterest</button>
       <p class="small muted" style="margin:10px 0 14px;line-height:1.5">Salvou aqui = é pra seguir igual. Toque num pin pra ver e ligar a um post.</p>
       ${refs.length ? `<div class="masonry">${refs.map((r) => `<button class="pin" data-act="sheet" data-type="ref" data-id="${r.id}">
         ${r.image_path ? `<img src="${esc(refImg(r))}" alt="${esc(r.note || 'referência')}" loading="lazy">` : '<div class="noimg">sem imagem</div>'}
         <div class="cap"><div class="brand" style="color:${BRANDS[r.brand] || '#555'}">${esc(r.brand)}</div>${r.note ? `<div class="n">${esc(r.note)}</div>` : ''}</div>
-      </button>`).join('')}</div>` : '<div class="empty">Ainda não tem referência aqui.</div>'}`;
+      </button>`).join('')}</div>` : `<div class="empty">${S.ui.brand === 'Todos' ? 'Ainda não tem referência aqui.' : `Nenhuma referência da ${esc(S.ui.brand)} ainda.`}</div>`}`;
   }
+  const t = (k, l) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">${l}</button>`;
   return `<main class="shell">
     <div class="head"><div><p class="sub">posts, campanhas e ideias</p><h1 class="title">Trabalhos</h1></div></div>
-    <div class="seg"><button class="${refsTab ? '' : 'on'}" data-act="tab" data-v="posts">Posts</button><button class="${refsTab ? 'on' : ''}" data-act="tab" data-v="refs">Referências</button></div>
-    ${brandChips()}${body}
+    <div class="seg">${t('posts', 'Posts')}${t('feed', 'Feed')}${t('refs', 'Referências')}${t('alta', 'Em alta')}</div>
+    ${body}
   </main>`;
 }
 
@@ -257,7 +273,7 @@ function postCard(p) {
       <div style="min-width:0">
         <div class="brand" style="color:${BRANDS[p.brand] || '#555'}">${esc(p.brand)} · ${dShort(p.date)}</div>
         <div style="font-size:15px;font-weight:600;margin-top:4px">${esc(p.title)}</div>
-        <div class="small muted" style="margin-top:2px">${esc(p.kind)}${n ? ` · ${n} ${n === 1 ? 'referência' : 'referências'}` : ''}</div>
+        <div class="small muted" style="margin-top:2px">${esc(p.kind)}${p.post_time ? ` · ${esc(p.post_time)}` : ''}${n ? ` · ${n} ${n === 1 ? 'referência' : 'referências'}` : ''}${p.caption ? ' · legenda pronta' : ''}</div>
       </div>
       ${p.stage === 3 ? `<span class="stamp ${S.ui.pop === p.id ? 'new' : ''}">+${PTS.post} pts</span>` : ''}
     </div>
@@ -353,23 +369,26 @@ function sheet() {
       <button class="btn full">Salvar</button></form>`;
   }
   if (t === 'post-new' || t === 'post') {
-    const p = t === 'post' ? S.d.posts.find((x) => x.id === sh.id) : { brand: S.ui.brand !== 'Todos' ? S.ui.brand : BRAND_LIST[0], kind: 'Post único', date: today(), stage: 0 };
+    const p = t === 'post' ? S.d.posts.find((x) => x.id === sh.id) : { brand: sh.brand || (S.ui.brand !== 'Todos' ? S.ui.brand : BRAND_LIST[0]), kind: 'Post único', date: sh.date || today(), stage: 0 };
     if (!p) return '';
     const linked = t === 'post' ? S.d.postRefs.filter((x) => x.post_id === p.id).map((x) => S.d.refs.find((r) => r.id === x.ref_id)).filter(Boolean) : [];
     html = `<h2>${t === 'post' ? 'Post' : 'Novo post'}</h2>
+      ${t === 'post' ? Tb.preview(p) : ''}
       ${t === 'post' ? `${steps(p.stage)}${p.stage < 3 ? `<button class="btn" data-act="advance" data-id="${p.id}">${NEXT[p.stage]}</button>` : `<button class="btn ghost" data-act="back" data-id="${p.id}">Voltar etapa</button>`}` : ''}
       <form class="stack" data-form="post" data-id="${p.id || ''}">
         <label class="field">Título<input name="title" required value="${esc(p.title)}"></label>
         <div class="two"><label class="field">Marca<select name="brand">${opt(BRAND_LIST, p.brand)}</select></label>
         <label class="field">Formato<select name="kind">${opt(KINDS, p.kind)}</select></label></div>
-        <label class="field">Dia<input type="date" name="date" value="${p.date}"></label>
-        ${t === 'post' ? `
+        <div class="two"><label class="field">Dia<input type="date" name="date" value="${p.date}"></label>
+        <label class="field">Horário<input type="time" name="post_time" value="${esc(p.post_time || '')}"></label></div>
+        ${t === 'post-new' ? '<label class="ck"><input type="checkbox" name="ja"> Já foi postado (pra montar o feed)</label>' : ''}
+        ${t === 'post' ? `${Tb.mediaField(p)}
         <div class="field">Referências
           <div class="thumbs">${linked.map((r) => r.image_path ? `<img src="${esc(refImg(r))}" alt="">` : '<div class="ph"></div>').join('')}
           <button type="button" class="ph" data-act="sheet" data-type="pick-refs" data-id="${p.id}" style="border:1.5px dashed #CFCFC8;display:flex;align-items:center;justify-content:center;background:#fff" aria-label="Ligar referências">${ic('plus', 18)}</button></div>
         </div>
         <label class="field">Prompt<textarea name="prompt">${esc(p.prompt)}</textarea></label>
-        <label class="field">Legenda<textarea name="caption">${esc(p.caption)}</textarea></label>
+        <label class="field"><span class="row-between">Legenda${p.caption ? `<button type="button" class="linkish" data-act="tb-copiar" data-id="${p.id}">Copiar</button>` : ''}</span><textarea name="caption" style="min-height:140px">${esc(p.caption)}</textarea></label>
         <label class="field">Link da arte final<input name="art_url" value="${esc(p.art_url)}" placeholder="Canva, Drive…"></label>
         <label class="field">Observações<textarea name="notes" style="min-height:70px">${esc(p.notes)}</textarea></label>` : ''}
         <button class="btn full">Salvar</button>
@@ -461,6 +480,7 @@ function sheet() {
   }
   if (t.startsWith('fin-')) html = Fin.sheet(sh);
   if (t.startsWith('shop-')) html = Cp.sheet(sh);
+  if (t.startsWith('tb-')) html = Tb.sheet(sh);
   return `<div class="overlay" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
 }
 
@@ -551,6 +571,7 @@ async function act(el, e) {
   if (a === 'logout') { await sb.auth.signOut(); return; }
   if (a.startsWith('fin-') || a === 'close-sheet') return Fin.act(el, a, id);
   if (a.startsWith('shop-')) return Cp.act(el, a, id);
+  if (a.startsWith('tb-')) return Tb.act(el, a, id);
 
   if (a === 'task') {
     const t = S.d.tasks.find((x) => x.id === id);
@@ -660,6 +681,15 @@ async function act(el, e) {
   }
 }
 
+async function marcarPostado(id) {
+  const p = S.d.posts.find((x) => x.id === id);
+  const before = score().level;
+  p.stage = 3; p.posted_at = new Date().toISOString(); S.ui.pop = p.id;
+  render();
+  await db(sb.from('posts').update({ stage: 3, posted_at: p.posted_at }).eq('id', id));
+  celebrate(before, `Postado! +${PTS.post} pts`);
+}
+
 function confirmTwice(el) {
   if (el.dataset.sure) return true;
   el.dataset.sure = '1';
@@ -691,6 +721,7 @@ async function submit(f) {
   const v = Object.fromEntries(new FormData(f));
   const btn = f.querySelector('button.btn.full');
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
+  if (kind.startsWith('tb-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Tb.submit(f, v); }
   if (kind.startsWith('shop-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Cp.submit(f, v); }
   if (kind.startsWith('fin-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Fin.submit(f, v); }
   try {
@@ -706,7 +737,7 @@ async function submit(f) {
       S.d.tasks.push(row); return closeSheet();
     }
     if (kind === 'post') {
-      const data = { title: v.title, brand: v.brand, kind: v.kind, date: v.date || today() };
+      const data = { title: v.title, brand: v.brand, kind: v.kind, date: v.date || today(), post_time: v.post_time || '' };
       if (id) {
         Object.assign(data, { prompt: v.prompt, caption: v.caption, art_url: v.art_url, notes: v.notes });
         await db(sb.from('posts').update(data).eq('id', id));
@@ -714,6 +745,7 @@ async function submit(f) {
         toast('Salvo', '', 'check');
         return closeSheet();
       }
+      if (v.ja) Object.assign(data, { stage: 3, posted_at: new Date(`${data.date}T12:00:00`).toISOString() });
       const row = await db(sb.from('posts').insert(data).select().single());
       S.d.posts.push(row);
       S.ui.sheet = { type: 'post', id: row.id };
@@ -786,6 +818,8 @@ async function submit(f) {
 
 Fin.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
 Cp.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
+Tb.init({ sb, S, esc, ic, toast, render, uid, today, parse, dLong, dShort, db, loadKey, postCard: (p) => postCard(p), brandOk: (x) => brandOk(x), normBrand, marcarPostado,
+  BRANDS, BRAND_LIST, MESES, SUPABASE_URL, SUPABASE_KEY });
 
 $app.addEventListener('click', (e) => {
   if (route() === 'provas' || !S.session) return;
@@ -808,7 +842,7 @@ sb.auth.onAuthStateChange((_ev, session) => {
     const had = !!S.session;
     S.session = session;
     if (session && !had) {
-      try { await Promise.all([load(), Fin.load().then(() => Cp.load())]); } catch (e) { $app.innerHTML = `<div class="empty">Não consegui carregar: ${esc(e.message)}</div>`; return; }
+      try { await Promise.all([load().then(() => Tb.load()), Fin.load().then(() => Cp.load())]); } catch (e) { $app.innerHTML = `<div class="empty">Não consegui carregar: ${esc(e.message)}</div>`; return; }
     }
     render();
   }, 0);

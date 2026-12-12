@@ -14,10 +14,12 @@ export function init(ctx) {
 export async function load() {
   const { data, error } = await C.sb.from('trends').select('*').order('created_at', { ascending: false });
   C.S.d.trends = error ? [] : data.map((t) => ({ ...t, brand: C.normBrand(t.brand) }));
-  const [sn, rv] = await Promise.all([
+  const [gd, sn, rv] = await Promise.all([
+    C.sb.from('brand_guides').select('*'),
     C.sb.from('snippets').select('*').order('created_at'),
     C.sb.from('reviews').select('*').order('week_start', { ascending: false }).limit(30)
   ]);
+  C.S.d.guides = gd.error ? [] : gd.data.map((x) => ({ ...x, brand: C.normBrand(x.brand) }));
   C.S.d.snippets = sn.error ? [] : sn.data.map((x) => ({ ...x, brand: C.normBrand(x.brand) }));
   C.S.d.reviews = rv.error ? [] : rv.data.map((x) => ({ ...x, brand: C.normBrand(x.brand) }));
 }
@@ -169,6 +171,7 @@ export function feed() {
         <button class="hl-i" data-act="tb-novo" data-v="" data-kind="Story"><span class="hl-c add">${ic('plus', 20)}</span><span class="hl-l">story</span></button>
       </div>
     </div>
+    ${estrategia(brand)}
     ${melhorHorario(brand)}
     <div class="row-between" style="margin:12px 2px 8px">
       <span class="small muted">${troca ? (S.ui.trocaSel ? 'Agora toque no post pra trocar de lugar' : 'Toque no primeiro post') : 'Os planejados mostram o dia no canto'}</span>
@@ -240,6 +243,14 @@ export function sheet(sh) {
           <p class="small muted" style="margin:0;line-height:1.5">Copie as instruções e cole no começo da conversa. Elas levam a sua chave: não mande pra outras pessoas.</p>
           <button class="btn ghost" data-act="copy" data-v="${esc(instrucoes())}" ${S.key ? '' : 'disabled'}>${S.key ? 'Copiar instruções' : 'Carregando…'}</button>
         </div></details>`;
+  }
+  if (sh.type === 'tb-guide') {
+    const g = (S.d.guides || []).find((x) => x.brand === sh.brand) || {};
+    return `<h2>Estratégia · ${esc(sh.brand)}</h2>
+      <p class="small muted" style="margin:0;line-height:1.5">A Claude Code lê isso antes de planejar qualquer post dessa marca. Pode escrever do seu jeito.</p>
+      <form class="stack" data-form="tb-guide" data-id="${esc(sh.brand)}">
+        ${GUIA.map(([k, l, ph]) => `<label class="field">${l}<textarea name="${k}" placeholder="${esc(ph)}" style="min-height:${k === 'notas' || k === 'pilares' || k === 'regras' ? 110 : 70}px">${esc(g[k] || '')}</textarea></label>`).join('')}
+        <button class="btn full">Salvar</button></form>`;
   }
   if (sh.type === 'tb-snips') {
     const lista = (S.d.snippets || []).filter((x) => S.ui.brand === 'Todos' || !x.brand || x.brand === S.ui.brand);
@@ -369,6 +380,16 @@ export async function act(el, a, id) {
 
 export async function submit(f, v) {
   const S = C.S;
+  if (f.dataset.form === 'tb-guide') {
+    const brand = f.dataset.id;
+    const data = { brand, updated_at: new Date().toISOString() };
+    GUIA.forEach(([k]) => { data[k] = String(v[k] || '').trim(); });
+    const row = await C.db(C.sb.from('brand_guides').upsert(data, { onConflict: 'user_id,brand' }).select().single());
+    row.brand = C.normBrand(row.brand);
+    S.d.guides = [...(S.d.guides || []).filter((x) => x.brand !== row.brand), row];
+    S.ui.sheet = null; S.ui.guiaAberta = row.brand; C.render();
+    return C.toast('Estratégia salva', '', 'check');
+  }
   if (f.dataset.form === 'tb-snip') {
     const row = await C.db(C.sb.from('snippets').insert({ label: v.label.trim(), brand: v.brand, body: v.body.trim() }).select().single());
     row.brand = C.normBrand(row.brand);
@@ -558,4 +579,26 @@ async function agenda(todos) {
     w?.close();
     C.toast('Não consegui criar os lembretes', err.message || '', 'x');
   }
+}
+
+/* ---------- estratégia de cada marca ---------- */
+const GUIA = [
+  ['objetivo', 'Objetivo', 'ex.: vender mais iPhone seminovo pelo direct'],
+  ['publico', 'Público', 'quem compra, idade, cidade, o que procura'],
+  ['tom', 'Tom de voz', 'como a marca fala: próximo, direto, divertido…'],
+  ['pilares', 'Pilares de conteúdo', 'os temas que se repetem (um por linha)'],
+  ['regras', 'Sempre / nunca', 'ex.: sempre preço no post; nunca travessão'],
+  ['campanha', 'Campanha atual', 'nome, período, oferta, meta'],
+  ['notas', 'Outras anotações', 'tudo o mais que a Claude precisa saber']
+];
+
+function estrategia(brand) {
+  const g = (C.S.d.guides || []).find((x) => x.brand === brand);
+  const cheios = g ? GUIA.filter(([k]) => g[k]) : [];
+  const head = `<summary class="row-between" style="cursor:pointer"><span style="font-weight:600">Estratégia da marca</span><span class="small muted">${cheios.length ? `${cheios.length} de ${GUIA.length} partes` : 'vazia'}</span></summary>`;
+  return `<details class="card" style="margin-top:12px" ${C.S.ui.guiaAberta === brand ? 'open' : ''}>${head}
+    <div class="stack" style="gap:10px;margin-top:12px">
+      ${cheios.map(([k, l]) => `<div><div class="label" style="margin-bottom:4px">${l}</div><div class="small" style="white-space:pre-wrap;line-height:1.5">${esc(g[k])}</div></div>`).join('') || '<div class="small muted" style="line-height:1.5">Objetivo, público, tom de voz, pilares e campanha atual. A Claude Code segue isso em todo post. Você escreve aqui ou pede pra ela preencher.</div>'}
+      <button class="btn ghost" data-act="sheet" data-type="tb-guide" data-brand="${esc(brand)}">${cheios.length ? 'Editar' : 'Escrever a estratégia'}</button>
+    </div></details>`;
 }

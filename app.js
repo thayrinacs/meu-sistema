@@ -559,6 +559,7 @@ async function act(el, e) {
   e.preventDefault();
   if (a === 'sheet') {
     if (el.dataset.type === 'atalho' && !S.key) loadKey();
+    if (el.dataset.brand) { S.ui.err = ''; S.ui.sheet = { type: el.dataset.type, id, brand: el.dataset.brand }; return render(); }
     return sheetOpen(el.dataset.type, id);
   }
   if (a === 'copy') {

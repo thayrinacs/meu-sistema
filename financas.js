@@ -187,7 +187,8 @@ function pagar(b, valor, tipo, economia = 0) {
 const antecipaveis = (cid) => abertas().filter((b) => b.parc && b.month > mesAtual() && (!cid || b.card === cid))
   .sort((a, b) => b.month.localeCompare(a.month));
 function desconto(b) {
-  const i = card(b.card).rate / 100;
+  const pl = b.plan && F.plans.find((x) => x.id === b.plan);
+  const i = (pl && pl.rate != null ? pl.rate : card(b.card).rate) / 100;
   const k = Math.max(0, mDiff(mesAtual(), b.month));
   const vp = i ? b.amount / Math.pow(1 + i, k) : b.amount;
   return { vp: r2(vp), eco: r2(b.amount - vp), k, semJuros: !i };
@@ -422,19 +423,38 @@ function dividas() {
       ${plans.map((p) => `<button class="fplan" data-act="sheet" data-type="fin-plan" data-id="${p.id}">
         <div><b>${esc(p.label)}</b><div class="small muted">${p.entrada ? `entrada ${brl(p.entrada)} + ` : ''}${p.n}x de ${brl(p.parcela > 0 ? p.parcela : estimativa(p))}${p.parcela > 0 ? '' : ' (estimado)'} a partir de ${mLab(p.start)}</div></div>${ic('edit', 16)}</button>`).join('')}
       <button class="linkish" data-act="fin-open" data-id="${c.id}" aria-expanded="${open}">${open ? 'Esconder' : 'Ver'} lançamentos (${bs.length})</button>
-      ${open ? `<div>${bs.map(billRow).join('')}
+      ${open ? `<div>${porMes(bs, c)}
         <button class="add-dashed" style="margin-top:10px;min-height:44px" data-act="sheet" data-type="fin-bill-new" data-id="${c.id}">${ic('plus', 16)}Lançamento</button></div>` : ''}
     </div>`;
   }).join('')}
   <button class="add-dashed" data-act="sheet" data-type="fin-card-new">${C.ic('plus', 18)}Cartão</button></div>`;
 }
 
-function billRow(b) {
+// lançamentos agrupados por mês, com o total de cada mês; os pagos ficam no fim
+function porMes(bs, c) {
+  const ab = bs.filter((b) => !b.paid);
+  const pagos = bs.filter((b) => b.paid);
+  const meses = [...new Set(ab.map((b) => b.month))];
+  const grupos = meses.map((m) => {
+    const it = ab.filter((b) => b.month === m);
+    return `<div class="fmes"><div class="fmes-h"><span>${mLab(m)} <span class="muted">· vence ${dm(`${m}-${pad(c.due)}`)}</span></span><b>${brl(sum(it, (b) => b.amount))}</b></div>
+      ${it.map((b) => billRow(b, true)).join('')}</div>`;
+  }).join('');
+  const feitos = pagos.length ? `<details class="fmes fpagos"><summary>Já pago (${pagos.length}) · ${brl(sum(pagos, (b) => b.paidAmount || b.amount))}</summary>${pagos.map((b) => billRow(b, false)).join('')}</details>` : '';
+  return grupos + feitos;
+}
+const nomeConta = (b) => {
+  const p = b.plan && F.plans.find((x) => x.id === b.plan);
+  if (!p) return b.label;
+  return b.idx ? `Parcela ${b.idx}/${p.n} do parcelamento` : 'Entrada do parcelamento';
+};
+
+function billRow(b, agrupado = false) {
   const { esc, ic } = C;
   return `<div class="li ${b.paid ? 'done' : ''}" style="padding:10px 0">
     <button class="check sq ${b.paid ? 'on' : ''}" data-act="fin-toggle" data-id="${b.id}" aria-pressed="${!!b.paid}" aria-label="Pago">${ic('check', 12, '#fff', 3.4)}</button>
     <button class="grow" data-act="sheet" data-type="fin-bill" data-id="${b.id}" style="border:none;background:none;padding:0;text-align:left">
-      <div class="t" style="font-size:14px">${mLab(b.month)} · ${esc(b.label)}</div>
+      <div class="t" style="font-size:14px">${agrupado ? '' : `${mLab(b.month)} · `}${esc(agrupado ? nomeConta(b) : b.label)}</div>
       <div class="m" style="font-size:11px">${b.paid ? `pago em ${dm(b.paid)}${b.paidAmount && b.paidAmount !== b.amount ? ` (${brl(b.paidAmount)})` : ''}${b.saved ? ` · economizou ${brl(b.saved)}` : ''}` : [b.est ? 'valor estimado' : '', b.tbd && !b.amount ? 'valor a definir' : '', esc(b.note || '')].filter(Boolean).join(' · ')}</div>
     </button>
     <span style="font-size:14px;font-weight:600;flex:none">${b.amount || b.tbd ? brl(b.amount) : ''}</span>

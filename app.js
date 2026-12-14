@@ -269,7 +269,7 @@ function viewTrabalhos() {
 
 function postCard(p) {
   const n = S.d.postRefs.filter((x) => x.post_id === p.id).length;
-  return `<button class="card post" data-act="sheet" data-type="post" data-id="${p.id}">
+  return `<div class="card post"><button class="post-open" data-act="sheet" data-type="post" data-id="${p.id}">
     <div class="row-between" style="align-items:flex-start;width:100%">
       <div style="min-width:0">
         <div class="brand" style="color:${BRANDS[p.brand] || '#555'}">${esc(p.brand)} · ${dShort(p.date)}</div>
@@ -279,7 +279,7 @@ function postCard(p) {
       ${p.stage === 3 ? `<span class="stamp ${S.ui.pop === p.id ? 'new' : ''}">+${PTS.post} pts</span>` : ''}
     </div>
     ${steps(p.stage)}
-  </button>`;
+  </button>${p.stage < 3 || p.notes ? `<div class="post-foot">${p.notes ? `<details class="roteiro"><summary>Roteiro e observações</summary><div>${esc(p.notes)}</div></details>` : ''}${p.stage < 3 ? `<button class="btn ghost" data-act="tb-postei" data-id="${p.id}">${ic('check', 16)} Já foi postado</button>` : ''}</div>` : ''}</div>`;
 }
 const steps = (s) => `<div class="steps ${s === 3 ? 'done' : ''}" style="width:100%">${STAGES.map((l, i) =>
   `<div class="${i <= s ? 'on' : ''}"><i></i><span style="${i === s ? 'font-weight:600' : ''}">${l}</span></div>`).join('')}</div>`;

@@ -31,7 +31,7 @@ export const mediaUrl = (path) => (path ? C.sb.storage.from('refs').getPublicUrl
 const media = (p) => (Array.isArray(p.media) ? p.media : []);
 const ordemFeed = (a, b) => (b.date + (b.post_time || '')).localeCompare(a.date + (a.post_time || '')) || String(b.created_at).localeCompare(String(a.created_at));
 const iniciais = (b) => b.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-const HANDLE = { 'IPHONE CAPIXABA': 'iphonecapixaba', 'Sol de Celine': 'soldeceline', 'SHEIN mamãe': 'shein mamãe' };
+const HANDLE = { 'iPhone Capixaba': 'iphonecapixaba', 'Sol de Celine': 'soldeceline', 'SHEIN': 'shein' };
 const nfmt = (n) => (n == null || n === '' ? '' : Number(n) >= 1e6 ? `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi` : Number(n) >= 1e3 ? `${(n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : String(n));
 const dm = (s) => { const d = C.parse(s); return `${d.getDate()}/${d.getMonth() + 1}`; };
 

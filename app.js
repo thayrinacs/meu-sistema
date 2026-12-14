@@ -7,10 +7,12 @@ import * as Tb from './trabalhos.js';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById('app');
 
-const BRANDS = { 'IPHONE CAPIXABA': '#004AAD', 'Sol de Celine': '#B4561F', 'SHEIN mamãe': '#6B4FA8' };
+const BRANDS = { 'iPhone Capixaba': '#004AAD', 'Sol de Celine': '#B4561F', 'Celine Acessórios': '#B0567A', 'SHEIN': '#6B4FA8', 'Glacial Car': '#1C8FA6' };
+// nomes antigos que ainda podem chegar (Atalho do iPhone, dados velhos)
+const BRAND_ALIAS = { 'shein mamãe': 'SHEIN', 'shein mamae': 'SHEIN' };
 const BRAND_LIST = Object.keys(BRANDS);
 // o Atalho do iPhone às vezes manda a marca com espaço sobrando ("Sol de Celine "): aqui sempre volta pro nome certo
-const normBrand = (b) => { const t = String(b ?? '').replace(/\s+/g, ' ').trim(); return BRAND_LIST.find((x) => x.toLowerCase() === t.toLowerCase()) || t; };
+const normBrand = (b) => { const t = String(b ?? '').replace(/\s+/g, ' ').trim(); return BRAND_LIST.find((x) => x.toLowerCase() === t.toLowerCase()) || BRAND_ALIAS[t.toLowerCase()] || t; };
 const KINDS = ['Post único', 'Carrossel', 'Story', 'Reels'];
 const STAGES = ['Ideia', 'Prompt', 'Arte', 'Postado'];
 const NEXT = ['Escrever prompt', 'Marcar arte pronta', 'Marcar como postado'];
@@ -366,7 +368,7 @@ function sheet() {
     html = `<h2>Agendar</h2><form class="stack" data-form="task-future">
       <label class="field">O quê<input name="title" required placeholder="ex.: Prova de recuperação ArqComp"></label>
       <div class="two"><label class="field">Dia<input type="date" name="due" required value="${today()}"></label>
-      <label class="field">Área<input name="area" placeholder="Faculdade, IPHONE CAPIXABA…"></label></div>
+      <label class="field">Área<input name="area" placeholder="Faculdade, iPhone Capixaba…"></label></div>
       <label class="field">Pontos<select name="points">${[5, 10, 15, 20, 30].map((p) => `<option ${p === 15 ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
       <button class="btn full">Salvar</button></form>`;
   }
@@ -473,7 +475,7 @@ function sheet() {
       <div class="list" style="padding:2px 14px">
         ${step(1, 'Abra o app <b>Atalhos</b>, toque em <b>+</b> e dê o nome <b>Mandar pro meu sistema</b>.')}
         ${step(2, 'Toque no <b>i</b> embaixo e ligue <b>Mostrar na Folha de Compartilhamento</b>. Em “Tipos”, deixe só <b>URLs</b>.')}
-        ${step(3, 'Adicione <b>Escolher no Menu</b> com as opções: IPHONE CAPIXABA, Sol de Celine, SHEIN mamãe. Dentro de cada opção, adicione <b>Texto</b> com o mesmo nome.')}
+        ${step(3, 'Adicione <b>Escolher no Menu</b> com as opções: iPhone Capixaba, Sol de Celine, Celine Acessórios, SHEIN, Glacial Car. Dentro de cada opção, adicione <b>Texto</b> com o mesmo nome.')}
         ${step(4, 'Depois do menu, adicione <b>Pedir Entrada</b> (texto) com a pergunta “O que eu gostei?”.')}
         ${step(5, 'Adicione <b>Obter Conteúdo do URL</b>: cole o <b>Endereço</b>, Método <b>POST</b>, Cabeçalho <b>apikey</b> = <span style="overflow-wrap:anywhere">${esc(SUPABASE_KEY)}</span>, Corpo <b>JSON</b> com: <b>url</b> = Entrada do Atalho, <b>brand</b> = Menu Escolhido, <b>note</b> = Entrada Fornecida, <b>key</b> = sua chave.')}
         ${step(6, 'Adicione <b>Mostrar Notificação</b> com “Salvo!”. Pronto.')}

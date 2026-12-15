@@ -69,8 +69,9 @@ export async function load() {
 /* ---------- tela ---------- */
 export function view() {
   const { esc, ic } = C;
+  const nVal = D.filter((c) => c.status === 'Validado').length;
   const head = `<div class="head"><div><p class="sub">biblioteca de conhecimento verificado</p><h1 class="title">Conhecimento</h1></div>
-    <div class="streak">${ic('check', 14, '#1A1A1A', 2.4)}${D.filter((c) => c.status === 'Validado').length} validados</div></div>`;
+    <div class="streak">${ic('check', 14, '#1A1A1A', 2.4)}${nVal} ${nVal === 1 ? 'validado' : 'validados'}</div></div>`;
   if (falta) {
     return `<main class="shell">${head}<div class="card small" style="background:#FFF7E6;border-color:#F3E2BF;line-height:1.5">Falta criar a tabela no Supabase (supabase/conhecimento.sql).<br><span class="muted">${esc(falta)}</span></div></main>`;
   }

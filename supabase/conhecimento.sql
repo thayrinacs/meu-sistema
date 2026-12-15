@@ -17,7 +17,7 @@ create table if not exists conhecimentos (
   video_link text not null default '',
   plataforma text not null default 'Outro' check (plataforma in ('Instagram', 'TikTok', 'YouTube', 'Outro')),
   criador text not null default '',
-  data_analise date default current_date,
+  data_analise date default ((now() at time zone 'America/Sao_Paulo')::date),
   revisar_em date,
   relacionados uuid[] not null default '{}',   -- ids de outros cards desta tabela
   contradicoes text not null default '',
@@ -25,6 +25,7 @@ create table if not exists conhecimentos (
   atualizado_em timestamptz not null default now()
 );
 create index if not exists conhecimentos_user on conhecimentos (user_id, status);
+alter table conhecimentos alter column data_analise set default ((now() at time zone 'America/Sao_Paulo')::date);
 
 alter table conhecimentos enable row level security;
 drop policy if exists dono on conhecimentos;
@@ -127,7 +128,7 @@ begin
         coalesce(array(select jsonb_array_elements_text(x->'tags')), '{}'), coalesce(x->>'status', 'Pendente'), nullif(x->>'veredito', ''),
         coalesce(x->>'o_que_e', ''), coalesce(x->>'como_aplicar', ''), coalesce(x->>'quando_usar', ''), coalesce(x->>'limitacoes', ''),
         coalesce(x->>'motivo_descarte', ''), coalesce(x->'fontes', '[]'), coalesce(x->>'video_link', ''), coalesce(x->>'plataforma', 'Outro'),
-        coalesce(x->>'criador', ''), coalesce(nullif(x->>'data_analise', '')::date, current_date), nullif(x->>'revisar_em', '')::date,
+        coalesce(x->>'criador', ''), coalesce(nullif(x->>'data_analise', '')::date, (now() at time zone 'America/Sao_Paulo')::date), nullif(x->>'revisar_em', '')::date,
         coalesce(rel, '{}'), coalesce(x->>'contradicoes', ''))
       returning id into cid;
       criados := criados || jsonb_build_object('id', cid, 'titulo', x->>'titulo');

@@ -349,4 +349,5 @@ details summary::-webkit-details-marker{display:none}
 .kc-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kc-2 .field{min-width:0}
 .kc-relbox{display:flex;flex-direction:column;gap:8px;max-height:200px;overflow:auto;border:1px solid #E0E0DA;border-radius:12px;padding:10px 12px;font-weight:400;color:var(--ink);font-size:14px}
-@media(max-width:430px){.nav{gap:0}.nav a{min-width:0;flex:1;padding:6px 1px;font-size:10px;letter-spacing:-.1px}}
+@media(max-width:430px){.nav{gap:0;padding-left:2px;padding-right:2px}.nav a{min-width:0;flex:1;padding:6px 0;font-size:10px;letter-spacing:-.1px;white-space:nowrap}.nav a:last-child{flex:1.4}}
+.streak{white-space:nowrap}

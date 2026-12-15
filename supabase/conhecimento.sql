@@ -34,7 +34,7 @@ create or replace function conhecimento_atualizado() returns trigger language pl
 begin
   new.atualizado_em := now();
   new.titulo := btrim(regexp_replace(new.titulo, '\s+', ' ', 'g'));
-  new.tags := coalesce((select array_agg(distinct lower(btrim(t))) from unnest(new.tags) t where btrim(t) <> ''), '{}');
+  new.tags := coalesce((select array_agg(distinct lower(btrim(ltrim(btrim(t), '#')))) from unnest(new.tags) t where btrim(ltrim(btrim(t), '#')) <> ''), '{}');
   return new;
 end $$;
 drop trigger if exists conhecimento_atualizado on conhecimentos;

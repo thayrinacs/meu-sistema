@@ -1,6 +1,6 @@
 // Guarda as telas pra abrir rápido; sempre tenta a versão nova primeiro.
-const CACHE = 'meu-sistema-v17';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'financas.js', 'compras.js', 'trabalhos.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg'];
+const CACHE = 'meu-sistema-v18';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'financas.js', 'compras.js', 'trabalhos.js', 'conhecimento.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_KEY, NOME } from './config.js';
 import * as Fin from './financas.js';
 import * as Cp from './compras.js';
+import * as Kc from './conhecimento.js';
 import * as Tb from './trabalhos.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -63,6 +64,7 @@ const ICON = {
   pix: '<path d="M12 3l9 9-9 9-9-9z"/><path d="M8 12h8"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 7h6"/>',
   bag: '<path d="M5 8h14l-1.2 11.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   cam: '<rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M9 7l1.5-3h3L15 7"/>',
@@ -137,7 +139,7 @@ const route = () => (location.hash.replace(/^#\/?/, '') || 'inicio').split('/')[
 
 function nav(r) {
   const a = (h, n, label) => `<a href="#/${h}" class="${r === h ? 'on' : ''}">${ic(n)}${label}</a>`;
-  return `<nav class="nav">${a('inicio', 'home', 'Início')}${a('trabalhos', 'work', 'Trabalhos')}${a('faculdade', 'cap', 'Faculdade')}${a('financas', 'wallet', 'Finanças')}${a('compras', 'bag', 'Compras')}</nav>`;
+  return `<nav class="nav">${a('inicio', 'home', 'Início')}${a('trabalhos', 'work', 'Trabalhos')}${a('faculdade', 'cap', 'Faculdade')}${a('financas', 'wallet', 'Finanças')}${a('compras', 'bag', 'Compras')}${a('conhecimento', 'book', 'Conhecimento')}</nav>`;
 }
 
 function viewInicio() {
@@ -485,6 +487,7 @@ function sheet() {
   if (t.startsWith('fin-')) html = Fin.sheet(sh);
   if (t.startsWith('shop-')) html = Cp.sheet(sh);
   if (t.startsWith('tb-')) html = Tb.sheet(sh);
+  if (t.startsWith('kc-')) html = Kc.sheet(sh);
   return `<div class="overlay" data-act="close"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
 }
 
@@ -541,7 +544,7 @@ function render() {
   const r = route();
   if (r === 'provas') return renderProvas();
   if (!S.session) return renderLogin();
-  const view = r === 'trabalhos' ? viewTrabalhos() : r === 'faculdade' ? viewFaculdade() : r === 'financas' ? Fin.view() : r === 'compras' ? Cp.view() : viewInicio();
+  const view = r === 'trabalhos' ? viewTrabalhos() : r === 'faculdade' ? viewFaculdade() : r === 'financas' ? Fin.view() : r === 'compras' ? Cp.view() : r === 'conhecimento' ? Kc.view() : viewInicio();
   const y = window.scrollY;
   const sameRoute = render.last === r;
   $app.innerHTML = view + nav(r) + sheet();
@@ -577,6 +580,7 @@ async function act(el, e) {
   if (a.startsWith('fin-') || a === 'close-sheet') return Fin.act(el, a, id);
   if (a.startsWith('shop-')) return Cp.act(el, a, id);
   if (a.startsWith('tb-')) return Tb.act(el, a, id);
+  if (a.startsWith('kc-')) return Kc.act(el, a, id);
 
   if (a === 'task') {
     const t = S.d.tasks.find((x) => x.id === id);
@@ -728,6 +732,7 @@ async function submit(f) {
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando…'; }
   if (kind.startsWith('tb-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Tb.submit(f, v); }
   if (kind.startsWith('shop-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Cp.submit(f, v); }
+  if (kind === 'kc') { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Kc.submit(f, v); }
   if (kind.startsWith('fin-')) { if (btn) { btn.disabled = false; btn.textContent = 'Salvar'; } return Fin.submit(f, v); }
   try {
     if (kind === 'task') {
@@ -825,6 +830,7 @@ async function submit(f) {
 
 Fin.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
 Cp.init({ sb, S, esc, ic, toast, render, confirmTwice, uid, today, parse, dLong });
+Kc.init({ sb, S, esc, ic, toast, render, confirmTwice, today });
 Tb.init({ sb, S, esc, ic, toast, render, uid, today, parse, iso, addDays, dLong, dShort, db, loadKey, postCard: (p) => postCard(p), brandOk: (x) => brandOk(x), normBrand, marcarPostado,
   BRANDS, BRAND_LIST, MESES, SUPABASE_URL, SUPABASE_KEY });
 
@@ -849,7 +855,7 @@ sb.auth.onAuthStateChange((_ev, session) => {
     const had = !!S.session;
     S.session = session;
     if (session && !had) {
-      try { await Promise.all([load().then(() => Tb.load()), Fin.load().then(() => Cp.load())]); } catch (e) { $app.innerHTML = `<div class="empty">Não consegui carregar: ${esc(e.message)}</div>`; return; }
+      try { await Promise.all([load().then(() => Tb.load()), Fin.load().then(() => Cp.load()), Kc.load()]); } catch (e) { $app.innerHTML = `<div class="empty">Não consegui carregar: ${esc(e.message)}</div>`; return; }
     }
     render();
   }, 0);

@@ -378,3 +378,4 @@ body{background:var(--bg) radial-gradient(circle at 100% 0,#F3E1E3 0,transparent
 .hero .fill{background:var(--wine2)}
 .seg.mini button.on{background:var(--rose);color:var(--wine);box-shadow:none}
 .fill{background:var(--wine2)}
+*{font-variant-numeric:lining-nums}

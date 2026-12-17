@@ -207,7 +207,7 @@ function viewInicio() {
       <h2 class="label">Vem aí</h2>
       <div class="stack">
         <div class="card row-between" style="align-items:center">
-          <div><div class="small" style="font-weight:700;color:var(--blue)">POSTS DA SEMANA</div><div style="font-weight:600;margin-top:4px">${wkPosts.filter((p) => p.stage === 3).length} de ${wkPosts.length} postados</div></div>
+          <div><div class="small" style="font-weight:700;color:var(--wine2);letter-spacing:1px">POSTS DA SEMANA</div><div style="font-weight:600;margin-top:4px">${wkPosts.filter((p) => p.stage === 3).length} de ${wkPosts.length} postados</div></div>
           <a class="pill-btn" href="#/trabalhos">Ver</a>
         </div>
         ${soon.map((t) => `<div class="card row-between" style="align-items:center"><div><div style="font-weight:600">${esc(t.title)}</div><div class="small muted" style="margin-top:2px">${esc(t.area || '')}</div></div><span class="small" style="font-weight:600">${dLong(t.due)}</span></div>`).join('')}

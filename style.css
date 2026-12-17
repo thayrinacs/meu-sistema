@@ -374,3 +374,7 @@ body{background:var(--bg) radial-gradient(circle at 100% 0,#F3E1E3 0,transparent
 .quote .q{border-left:2px solid var(--wine2);padding-left:12px}
 .quote small{font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--wine2);font-weight:600}
 .quote p{margin:4px 0 0;font-family:var(--serif);font-style:italic;font-size:16px;color:var(--ink);line-height:1.4}
+.title,.big-num,.pl-tile b,.sheet h2,.fgrid b,.prod .pr,.badge,.sbadge,.pl-title{font-variant-numeric:lining-nums tabular-nums}
+.hero .fill{background:var(--wine2)}
+.seg.mini button.on{background:var(--rose);color:var(--wine);box-shadow:none}
+.fill{background:var(--wine2)}

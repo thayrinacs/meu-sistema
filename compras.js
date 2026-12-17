@@ -355,7 +355,7 @@ function pastas() {
         ${caminho(f).map((x) => `<span>›</span><button class="linkish ${x.id === f.id ? 'atual' : ''}" data-act="shop-folder" data-id="${x.id}">${esc(x.name)}</button>`).join('')}
       </div>
       <div class="row-between" style="align-items:center;margin:6px 0 14px">
-        <div style="display:flex;gap:10px;align-items:center">${selo(f, 30)}<div><div style="font-family:'Space Grotesk';font-size:22px;font-weight:700">${esc(f.name)}</div>
+        <div style="display:flex;gap:10px;align-items:center">${selo(f, 30)}<div><div style="font-family:var(--serif);font-size:22px;font-weight:600">${esc(f.name)}</div>
         <div class="small muted">${(() => { const k = itensEm(f.id).filter(ativo).length; return `${k} ${k === 1 ? "item" : "itens"}`; })()}${total ? ` · ${brl(total)} se comprar tudo` : ''}</div></div></div>
         <button class="pill-btn" data-act="sheet" data-type="shop-folder" data-id="${f.id}">${ic('edit', 14)}Editar</button>
       </div>` : ''}

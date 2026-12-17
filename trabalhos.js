@@ -233,7 +233,7 @@ export function sheet(sh) {
         ${pedido('Procura o que está viralizando no nicho de óculos de sol e salva no Em alta do meu sistema')}
       </div>
       <p class="small muted" style="margin:0;line-height:1.5">Toque num pedido pra copiar. Os posts que ela criar aparecem em Posts, no Mês e no Feed, com as referências ligadas.</p>
-      <div class="card stack" style="gap:8px;background:#F7F7F4">
+      <div class="card stack" style="gap:8px;background:#FBF4F2">
         <div style="font-weight:600;font-size:14px">Primeira vez</div>
         <div class="small muted" style="line-height:1.5">A Claude vai pedir a sua chave uma única vez. Copie e cole na conversa dela. Não mande pra mais ninguém.</div>
         <button class="btn ghost" data-act="copy" data-v="${esc(S.key || '')}" ${S.key ? '' : 'disabled'}>${S.key ? 'Copiar chave' : 'Carregando…'}</button>

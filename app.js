@@ -38,6 +38,7 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const DIAS_L = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const FRASES = ['Feito é melhor que perfeito.', 'Um passo de cada vez ainda é andar pra frente.', 'Constância vence intensidade.', 'Você já fez coisas mais difíceis do que isso.', 'Pequenos hábitos, grandes mudanças.', 'Organiza hoje, respira amanhã.', 'Começa pequeno, mas começa.', 'Descansar também faz parte do plano.', 'O que você planta hoje floresce depois.', 'Seu ritmo, suas regras.'];
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const dShort = (s) => { const d = parse(s); return `${DIAS[d.getDay()]} ${d.getDate()}`; };
 const dLong = (s) => { const d = parse(s); return `${DIAS[d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}`; };
@@ -156,16 +157,29 @@ function viewInicio() {
   const soon = S.d.tasks.filter((t) => t.due > t0 && !t.done_at).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 4);
   const wk = weekRange(0);
   const wkPosts = S.d.posts.filter((p) => p.date >= wk.a && p.date <= wk.b);
+  const atrasadas = S.d.tasks.filter((t) => t.due < t0 && !t.done_at).length;
+  const em7 = iso(addDays(now, 7));
+  const prox7 = S.d.tasks.filter((t) => t.due > t0 && t.due <= em7 && !t.done_at).length;
+  const doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
   return `<main class="shell">
-    <div class="head">
-      <div><p class="sub">${DIAS_L[now.getDay()]}, ${now.getDate()} de ${MESES[now.getMonth()]}</p><h1 class="title">${hi}, ${esc(NOME)}</h1></div>
-      <div class="streak">${ic('flame', 14, '#E0701A', 2.2)}${sc.streak} ${sc.streak === 1 ? 'dia' : 'dias'}</div>
+    <div class="planner">
+      <div class="pl-top">
+        <div><p class="pl-sub">${DIAS_L[now.getDay()]}, ${now.getDate()} de ${MESES[now.getMonth()]}</p><h1 class="pl-title">${hi}, <em>${esc(NOME)}</em></h1></div>
+        <div class="streak">${ic('flame', 14, '#F6B8C4', 2.2)}${sc.streak} ${sc.streak === 1 ? 'dia' : 'dias'}</div>
+      </div>
+      <div class="pl-tiles">
+        <div class="pl-tile t1"><b>${atrasadas}</b><span>Atrasadas</span></div>
+        <div class="pl-tile t2"><b>${prox7}</b><span>Próx. 7 dias</span></div>
+        <div class="pl-tile t3"><b>${list.length - done}</b><span>Pra hoje</span></div>
+        <div class="pl-tile t4"><b>${wkPosts.filter((p) => p.stage === 3).length}/${wkPosts.length}</b><span>Posts semana</span></div>
+      </div>
     </div>
+    <div class="quote"><div class="q"><small>Frase do dia</small><p>${FRASES[doy % FRASES.length]}</p></div></div>
     <div class="card hero">
       <div class="ring-box">
         <svg width="84" height="84" viewBox="0 0 84 84" role="img" aria-label="Progresso do dia">
-          <circle cx="42" cy="42" r="34" fill="none" stroke="#EDEDE8" stroke-width="9"/>
-          <circle class="ring" cx="42" cy="42" r="34" fill="none" stroke="#1F9D55" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 42 42)"/>
+          <circle cx="42" cy="42" r="34" fill="none" stroke="#F2E5E2" stroke-width="9"/>
+          <circle class="ring" cx="42" cy="42" r="34" fill="none" stroke="#7A2E40" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 42 42)"/>
         </svg>
         <div class="in"><span class="big-num" style="font-size:22px">${done}/${list.length}</span><span class="small muted" style="font-size:10px">hoje</span></div>
       </div>

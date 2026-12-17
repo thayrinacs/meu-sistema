@@ -379,3 +379,5 @@ body{background:var(--bg) radial-gradient(circle at 100% 0,#F3E1E3 0,transparent
 .seg.mini button.on{background:var(--rose);color:var(--wine);box-shadow:none}
 .fill{background:var(--wine2)}
 *{font-variant-numeric:lining-nums}
+:root{--num:'DM Serif Display',Georgia,serif}
+.big-num,.pl-tile b,.fgrid b,.prod .pr,.badge,.sbadge{font-family:var(--num);font-weight:400}

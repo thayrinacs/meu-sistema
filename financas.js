@@ -266,13 +266,13 @@ export function compraNoCartao({ cid, total, n, label }) {
 }
 
 /* ---------- telas ---------- */
-const TABS =[['painel', 'Painel'], ['dividas', 'Dívidas'], ['entradas', 'Entradas'], ['calendario', 'Calendário'], ['plano', 'Plano']];
+const TABS =[['painel', 'Painel'], ['gastos', 'Gastos Pix'], ['dividas', 'Dívidas'], ['entradas', 'Entradas'], ['calendario', 'Calendário'], ['plano', 'Plano']];
 
 export function view() {
   if (!F) return '<main class="shell"><div class="empty">carregando…</div></main>';
   const { esc } = C;
   const R = resumo();
-  const body = { painel, dividas, entradas, calendario, plano }[ui.tab](R);
+  const body = { painel, gastos, dividas, entradas, calendario, plano }[ui.tab](R);
   return `<main class="shell">
     <div class="head">
       <div><p class="sub">rumo ao só Pix</p><h1 class="title">Finanças</h1></div>
@@ -325,6 +325,10 @@ function painel(R) {
       <div><div style="font-weight:600">Reserva pro mês seguinte</div><div class="small muted">${brl(s.reserva || 0)} de R$ 150,00</div></div>
       <button class="pill-btn" data-act="sheet" data-type="fin-reserva">Ajustar</button>
     </div>
+    <div class="card row-between" style="align-items:center">
+      <div><div style="font-weight:600">Sobra no Pix</div><div class="small muted">${brl(sobra().saldo)} disponível${sobra().gMes > 0 ? ` · gastou ${brl(sobra().gMes)} este mês` : ''}</div></div>
+      <button class="pill-btn" data-act="sheet" data-type="fin-gasto">${ic('plus', 14)}Anotar gasto</button>
+    </div>
     <div class="section" style="margin-top:8px">
       <h2 class="label">Marcos</h2>
       <div class="mk-row">${mk.map((m) => `<div class="mk ${m.ok ? 'on' : ''}">${ic(m.ok ? 'trophy' : 'lock', 16, m.ok ? '#16723D' : '#A5A59F', 2.2)}<span>${esc(m.t)}</span></div>`).join('')}</div>
@@ -337,6 +341,42 @@ function painel(R) {
       <button class="pill-btn" data-act="fin-usei">${ic('card', 14)}Usei o cartão</button>
       <button class="pill-btn" data-act="sheet" data-type="fin-settings">Ajustes</button>
     </div>
+  </div>`;
+}
+
+/* ---------- gastos com a sobra do Pix ---------- */
+function sobra() {
+  const L = F.sobra || [];
+  const ent = sum(L.filter((x) => x.tipo === 'entrada'), (x) => x.valor);
+  const gas = sum(L.filter((x) => x.tipo === 'gasto'), (x) => x.valor);
+  const gMes = sum(L.filter((x) => x.tipo === 'gasto' && x.date.slice(0, 7) === mesAtual()), (x) => x.valor);
+  return { L, ent, gas, gMes, saldo: r2(ent - gas) };
+}
+
+function gastos() {
+  const { esc, ic } = C;
+  const s = sobra();
+  const meses = [...new Set(s.L.map((x) => x.date.slice(0, 7)))].sort().reverse();
+  const item = (x) => `<button class="li" style="width:100%;border-left:none;border-right:none;border-top:none;background:none;text-align:left" data-act="sheet" data-type="fin-sobra" data-id="${x.id}">
+      <div class="grow"><div class="t">${esc(x.desc || (x.tipo === 'entrada' ? 'Entrou na sobra' : 'Gasto'))}</div><div class="m">${dm(x.date)}${x.tipo === 'entrada' ? ' · entrada' : ''}</div></div>
+      <span style="font-weight:600;white-space:nowrap" class="${x.tipo === 'entrada' ? 'pos' : 'neg'}">${x.tipo === 'entrada' ? '+' : '−'} ${brl(x.valor)}</span>
+    </button>`;
+  return `<div class="stack">
+    <div class="card dark stack" style="gap:10px">
+      <span class="small" style="color:#E2C6CC">Sobra no Pix, disponível agora</span>
+      <span class="big-num" style="font-size:34px;letter-spacing:-.5px">${brl(s.saldo)}</span>
+      <span class="small" style="color:#E2C6CC">entrou ${brl(s.ent)} · gastou ${brl(s.gas)}${s.gMes > 0 ? ` · ${brl(s.gMes)} neste mês` : ''}</span>
+    </div>
+    ${s.saldo < 0 ? '<div class="card small" style="background:#FCECEA;border-color:#F3D3CF;color:#8E2B20;line-height:1.45">Os gastos passaram do que tinha sobrado. Confere se falta registrar alguma entrada.</div>' : ''}
+    <div class="two">
+      <button class="btn" data-act="sheet" data-type="fin-gasto">${ic('plus', 16, '#fff', 2.4)} Anotar gasto</button>
+      <button class="btn ghost" data-act="sheet" data-type="fin-entra">Entrou na sobra</button>
+    </div>
+    ${meses.length ? meses.map((m) => {
+      const xs = s.L.filter((x) => x.date.slice(0, 7) === m).sort((a, b) => b.date.localeCompare(a.date));
+      const g = sum(xs.filter((x) => x.tipo === 'gasto'), (x) => x.valor);
+      return `<div class="section" style="margin-top:8px"><h2 class="label">${mLong(m)} · gastou ${brl(g)}</h2><div class="list">${xs.map(item).join('')}</div></div>`;
+    }).join('') : '<div class="card empty">Nada anotado ainda.<br>Primeiro registre quanto sobrou em "Entrou na sobra". Depois, cada gasto no Pix você anota aqui e o saldo vai descontando.</div>'}
   </div>`;
 }
 
@@ -707,6 +747,18 @@ export function sheet(sh) {
         <div class="two"><label class="field">Mês<input type="month" name="m" value="${m}" required></label>${money('Valor certo', 'v', F.overrides[m] ?? '')}</div>
         <button class="btn full">Salvar</button></form>`;
   }
+  if (t === 'fin-gasto' || t === 'fin-entra' || t === 'fin-sobra') {
+    const x = t === 'fin-sobra' ? (F.sobra || []).find((y) => y.id === sh.id) : { tipo: t === 'fin-entra' ? 'entrada' : 'gasto', desc: '', valor: '', date: hoje() };
+    if (!x) return '';
+    const ent = x.tipo === 'entrada';
+    return `<h2>${t === 'fin-sobra' ? (ent ? 'Editar entrada' : 'Editar gasto') : ent ? 'Entrou na sobra' : 'Anotar gasto no Pix'}</h2>
+      ${t === 'fin-gasto' ? `<p class="small muted" style="margin:0">Disponível agora: <b>${brl(sobra().saldo)}</b></p>` : ''}
+      <form class="stack" data-form="fin-sobra" data-id="${x.id || ''}" data-tipo="${x.tipo}">
+        ${field(ent ? 'De onde veio' : 'Com o que gastou', 'desc', x.desc, ent ? 'placeholder="ex.: sobrou depois das contas"' : 'placeholder="ex.: ração da hamster" required')}
+        <div class="two">${money('Valor', 'valor', x.valor)}<label class="field">Data<input type="date" name="date" value="${x.date}" required></label></div>
+        <button class="btn full">Salvar</button></form>
+      ${t === 'fin-sobra' ? `<button class="btn danger" data-act="fin-sobra-del" data-id="${x.id}">Apagar</button>` : ''}`;
+  }
   if (t === 'fin-reserva') {
     return `<h2>Reserva pro mês seguinte</h2><form class="stack" data-form="fin-reserva">
       ${money('Quanto tem guardado agora', 'v', F.settings.reserva || 0)}<button class="btn full">Salvar</button></form>`;
@@ -762,7 +814,7 @@ export function act(el, a, id) {
     S.ui.sheet = null;
     return comemorar(sg.economia > 0 ? `${brl(sg.economia)} de juros economizados` : 'Dinheiro no lugar certo');
   }
-  const del = { 'fin-bill-del': 'bills', 'fin-income-del': 'incomes' }[a];
+  const del = { 'fin-bill-del': 'bills', 'fin-income-del': 'incomes', 'fin-sobra-del': 'sobra' }[a];
   if (del) { if (!C.confirmTwice(el)) return; F[del] = F[del].filter((x) => x.id !== id); S.ui.sheet = null; save(); return C.render(); }
   if (a === 'fin-plan-del') {
     if (!C.confirmTwice(el)) return;
@@ -834,6 +886,17 @@ export function submit(f, v) {
   if (kind === 'fin-forecast') {
     if (String(v.v).trim() === '') delete F.overrides[v.m]; else F.overrides[v.m] = num(v.v);
     return fechar();
+  }
+  if (kind === 'fin-sobra') {
+    const valor = num(v.valor);
+    if (!(valor > 0)) return C.toast('Coloque o valor', '', 'x');
+    F.sobra = F.sobra || [];
+    const data = { desc: v.desc.trim(), valor, date: v.date || hoje() };
+    if (id) Object.assign(F.sobra.find((x) => x.id === id), data);
+    else F.sobra.push({ id: nid(), tipo: f.dataset.tipo, ...data });
+    fechar();
+    const sd = sobra().saldo;
+    return id ? null : f.dataset.tipo === 'gasto' ? C.toast('Gasto anotado', `sobram ${brl(sd)}`, 'check') : C.toast('Entrada na sobra', `agora tem ${brl(sd)}`, 'check');
   }
   if (kind === 'fin-reserva') { F.settings.reserva = num(v.v); return fechar(); }
   if (kind === 'fin-settings') {
